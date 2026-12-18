@@ -53,9 +53,17 @@
      stays within the 3 clinic pages: bottom-nav "ปฏิทิน / Calendar": href dental_weekly_calendar.html -> "#" + bilingual toast.
      localStorage keys (smilewell-*) and the FS helper are unchanged, so bookings and payments made in
      /patient/ on the same site are still shown here.
+  [Full-Screen Mobile] Full-screen mode now applies to @media (max-width: 768px),
+     (pointer: coarse) and (max-width: 1024px), and (display-mode: standalone), so wide phones,
+     landscape phones, foldables, tablets and home-screen apps fill the viewport edge-to-edge
+     (100dvh) with safe-area padding; desktop browsers still show the iPhone preview frame.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0ea5a4">
 <title>ฟ้าใส / Fahsai — แผนผังฟัน (เจ้าหน้าที่) / Odontogram (Staff)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -440,13 +448,22 @@
 
   .sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  @media (max-width: 480px) {
-    body { padding: 0; display: block; background: var(--bg); }
-    .stage { display: block; }
+  /* [Full-Screen Mobile] Phones, landscape phones, foldables and tablets render edge-to-edge
+     like a native app; desktop (fine pointer, > 1024px wide) keeps the iPhone preview frame. */
+  @media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (display-mode: standalone) {
+    html, body { width: 100%; height: 100%; min-height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: var(--bg); }
+    body { display: block; }
+    .stage { display: block; width: 100%; height: 100%; height: 100dvh; margin: 0; padding: 0; }
     .stage-caption { display: none; }
-    .phone { width: 100%; height: 100vh; height: 100dvh; max-height: none; padding: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+    .phone { width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
     .phone::before, .phone::after, .island, .home-indicator, .statusbar { display: none; }
-    .screen { width: 100%; border-radius: 0; }
+    .screen { width: 100%; height: 100%; max-width: none; border-radius: 0; }
+    .app-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+    .hero-top { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+    .bottom-nav { height: calc(78px + env(safe-area-inset-bottom, 0px)); padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+    .fab { margin-bottom: env(safe-area-inset-bottom, 0px); }
+    .step-nav { margin-bottom: env(safe-area-inset-bottom, 0px); }
+    .fs-push-banner { top: calc(10px + env(safe-area-inset-top, 0px)); }
   }
   /* ---------- Wide desktop: roomy container ---------- */
   @media (min-width: 1100px) {
