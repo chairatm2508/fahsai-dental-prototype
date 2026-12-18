@@ -45,6 +45,10 @@
      settings, and "Reset demo data" (long-press the logo, or the small link on Profile/Admin/Settings),
      which clears every smilewell-* key. File names and keys are unchanged. Originals backed up in
      /workspace/backup-pre-interactive/.
+  [Back Button] A top-left "←" button was added to the app header of this subpage. It calls
+     history.back() only if history.length > 1 and document.referrer is a same-origin page in the
+     same folder; otherwise it opens the fallback page (dental_staff_dashboard.html). Entry pages (Landing, Staff Dashboard)
+     have no back button.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -453,6 +457,18 @@
   .ws-entry small { font-size: 12px; opacity: .92; }
   .ws-entry .ws-go { font-size: 20px; line-height: 1; }
   .ws-entry:focus-visible { outline: 3px solid #0b3b4a; outline-offset: 2px; }
+
+  /* [Back Button] top-left back button in the app header */
+  .header-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+  .back-btn {
+    flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; padding: 0; cursor: pointer;
+    display: grid; place-items: center; color: var(--teal-dark);
+    background: var(--teal-soft, #f0fbfb); border: 1.5px solid var(--line, #dbe7ea);
+    transition: background .15s, border-color .15s;
+  }
+  .back-btn:hover { background: var(--teal-light, #e0f7f6); border-color: var(--teal); }
+  .back-btn:active { transform: scale(.96); }
+  .back-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -471,6 +487,10 @@
 
       <!-- Header -->
       <header class="app-header">
+        <div class="header-left">
+        <button type="button" class="back-btn" id="pageBackBtn" data-back-fallback="dental_staff_dashboard.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        </button>
         <div class="brand">
           <div class="brand-logo" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
@@ -479,6 +499,7 @@
             <div class="brand-name" data-th="ฟ้า<span>ใส</span>" data-en="Fah<span>sai</span>">ฟ้า<span>ใส</span></div>
             <div class="brand-sub" data-th="ระบบเจ้าหน้าที่" data-en="Staff Portal">ระบบเจ้าหน้าที่</div>
           </div>
+        </div>
         </div>
         <div class="lang-toggle" role="group" aria-label="ภาษา / Language" data-aria-th="ภาษา" data-aria-en="Language">
           <button type="button" data-lang="th" aria-pressed="true" aria-label="ภาษาไทย">TH</button>
@@ -1655,6 +1676,32 @@
   $("txDate").value = isoToday();
   applyLang();
   if (HN_PARAM) toast(t("patientLoaded", { n: patient()[lang], hn: state.hn }));
+})();
+</script>
+<script>
+/* [Back Button] Smart back: go back in history only when the previous page is a same-origin page
+   in the same folder (so /patient/ never leaves to /clinic/ and vice versa); otherwise open the fallback page. */
+(function () {
+  "use strict";
+  var btn = document.getElementById("pageBackBtn");
+  if (!btn) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function sync() { var t = lang() === "en" ? "Back" : "ย้อนกลับ"; btn.setAttribute("aria-label", t); btn.setAttribute("title", t); }
+  sync();
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(sync, 0); }); });
+  window.addEventListener("storage", function (e) { if (e.key === "smilewell-lang") sync(); });
+  function dirOf(p) { return p.replace(/[^\/]*$/, ""); }
+  function canGoBack() {
+    if (!(window.history.length > 1) || !document.referrer) return false;
+    try {
+      var ref = new URL(document.referrer);
+      return ref.origin === location.origin && dirOf(ref.pathname) === dirOf(location.pathname);
+    } catch (e) { return false; }
+  }
+  btn.addEventListener("click", function () {
+    if (canGoBack()) window.history.back();
+    else window.location.href = btn.getAttribute("data-back-fallback");
+  });
 })();
 </script>
 </body>
