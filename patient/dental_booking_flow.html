@@ -66,13 +66,13 @@
      settings, and "Reset demo data" (long-press the logo, or the small link on Profile/Admin/Settings),
      which clears every smilewell-* key. File names and keys are unchanged. Originals backed up in
      /workspace/backup-pre-interactive/.
-  [Split] Patient-only mockup bundle (/patient/): the shared FS helper's patient-list sheet (staff-side only, never
-     opened from the patient UI) no longer navigates to dental_odontogram_staff.html, so no link here can
-     leave the 7 patient pages. Storage keys and the rest of FS are unchanged.
   [Back Button] A top-left "←" button was added to the app header of this subpage. It calls
      history.back() only if history.length > 1 and document.referrer is a same-origin page in the
      same folder; otherwise it opens the fallback page (dental_patient_home.html). Entry pages (Landing, Staff Dashboard)
      have no back button.
+  [Split] Patient-only mockup bundle (/patient/): the shared FS helper's patient-list sheet (staff-side only, never
+     opened from the patient UI) no longer navigates to dental_odontogram_staff.html, so no link here can
+     leave the 7 patient pages. Storage keys and the rest of FS are unchanged.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -532,9 +532,15 @@
           </div>
         </div>
         </div>
+        <div class="header-right">
+        <button type="button" class="fs-bell-btn" id="notifBellBtn" data-fs="notifs" aria-label="การแจ้งเตือน" title="การแจ้งเตือน" data-aria-th="การแจ้งเตือน" data-aria-en="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="fs-bell-badge" data-fs-bell-badge hidden>0</span>
+        </button>
         <div class="lang-toggle" role="group" aria-label="ภาษา / Language" data-aria-th="ภาษา" data-aria-en="Language">
           <button type="button" data-lang="th" aria-pressed="true" aria-label="ภาษาไทย">TH</button>
           <button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
         </div>
       </header>
 
@@ -787,7 +793,7 @@
   function patchAppt(a, patch) { if (a.bookingRef) updateBooking(a.bookingRef, patch); else if (a.seed) setOv(a.seed, patch); }
   function bookingToAppt(b) {
     return { id: "b-" + b.ref, bookingRef: b.ref, ref: b.ref, date: parseDate(b.date), time: b.time, proc: b.proc, dentist: b.dentist,
-             status: b.status || "pending", room: b.room || 1, arrived: !!b.arrived, teeth: b.teeth || [], symptom: b.symptom || null, isNew: true };
+             status: b.status || "pending", room: b.room || 1, arrived: !!b.arrived, teeth: b.teeth || [], symptom: b.symptom || null, patientName: (b.patientName || b.name || "").trim() || null, isNew: true };
   }
   /* ---------- payment ---------- */
   function paid() { var p = store.get("payment", null); return !!(p && p.paid); }
@@ -846,7 +852,8 @@
     "@media (prefers-reduced-motion: reduce){.fs-back,.fs-panel{animation:none}}";
   function ensureCss() {
     if (document.getElementById("fs-css")) return;
-    var s = document.createElement("style"); s.id = "fs-css"; s.textContent = CSS; document.head.appendChild(s);
+    var s = document.createElement("style"); s.id = "fs-css"; s.textContent = CSS; s.textContent += ".fs-allergy-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#fef2f2;border:1.5px solid #f87171;color:#991b1b;box-shadow:0 3px 10px rgba(220,38,38,.12)}.fs-allergy-banner .ab-main{display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1 1 auto}.fs-allergy-banner .ab-ico{flex:0 0 24px;height:24px;border-radius:8px;background:#dc2626;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}.fs-allergy-banner .ab-txt{min-width:0;flex:1 1 auto}.fs-allergy-banner .ab-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13px;line-height:1.3;color:#991b1b}.fs-allergy-banner .ab-sub{font-size:11.5px;color:#b91c1c;margin-top:2px;line-height:1.35}.fs-allergy-banner .ab-edit{flex:0 0 auto;border:1.5px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:9px;padding:5px 9px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11.5px;cursor:pointer;white-space:nowrap}.fs-allergy-banner .ab-edit:hover{background:#fee2e2}.fs-allergy-banner.nkda{background:#ecfdf5;border-color:#6ee7b7;color:#065f46;box-shadow:none;align-items:center;padding:8px 12px}.fs-allergy-banner.nkda .ab-ico{background:#059669}.fs-allergy-banner.nkda .ab-title{color:#065f46;font-size:12.5px}.fs-allergy-banner.nkda .ab-edit{border-color:#a7f3d0;color:#047857}.fs-allergy-badge{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11px;line-height:1.35}.fs-chip-grid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.fs-chip{border:1.5px solid var(--line,#d9e6ea);background:#fff;color:var(--text,#12303a);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.fs-chip[aria-pressed='true']{background:#fef2f2;border-color:#dc2626;color:#991b1b}.fs-chip.nkda-chip[aria-pressed='true']{background:#ecfdf5;border-color:#059669;color:#065f46}.fs-allergy-add{display:flex;gap:6px;margin-top:6px}.fs-allergy-add input{flex:1 1 auto;min-width:0;border:1.5px solid var(--line,#d9e6ea);border-radius:11px;padding:8px 10px;font:inherit;font-size:13.5px}.header-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}.fs-bell-btn{position:relative;flex:0 0 34px;width:34px;height:34px;border-radius:11px;padding:0;cursor:pointer;display:grid;place-items:center;color:var(--teal-dark,#0b7f7e);background:var(--teal-soft,#f0fbfb);border:1.5px solid var(--line,#dbe7ea)}.fs-bell-btn:hover{background:var(--teal-light,#e0f7f6);border-color:var(--teal,#0ea5a4)}.fs-bell-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-family:var(--font-head,'Prompt',sans-serif);font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;line-height:1}.fs-bell-badge[hidden]{display:none!important}.fs-push-banner{position:absolute;top:54px;left:10px;right:10px;z-index:65;background:rgba(15,35,44,.96);color:#fff;border-radius:18px;padding:11px 12px;box-shadow:0 14px 32px rgba(9,25,34,.35);display:flex;align-items:flex-start;gap:10px;transform:translateY(-130%);opacity:0;transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .22s;cursor:pointer;backdrop-filter:blur(8px)}.fs-push-banner.show{transform:translateY(0);opacity:1}.fs-push-ico{flex:0 0 34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#0ea5a4,#2563eb);display:grid;place-items:center;color:#fff}.fs-push-body{flex:1 1 auto;min-width:0}.fs-push-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#94d2d1;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;margin-bottom:2px}.fs-push-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13px;line-height:1.25;color:#fff}.fs-push-msg{font-size:12px;color:#d6e4e8;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fs-push-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-top:2px}.fs-push-view{border:0;background:#0ea5a4;color:#fff;border-radius:9px;padding:5px 9px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11.5px;cursor:pointer}.fs-push-x{border:0;background:rgba(255,255,255,.14);color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center}.fs-notif-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}.fs-notif-item{border:1.5px solid var(--line,#d9e6ea);border-radius:14px;padding:10px 12px;background:#fff}.fs-notif-item.unread{background:#f0fbfb;border-color:#99e0df}.fs-notif-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.fs-notif-cat{font-family:var(--font-head,'Prompt',sans-serif);font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}.fs-notif-cat.appt{background:#e0f7f6;color:#0b7f7e}.fs-notif-cat.recall{background:#fef3c7;color:#b45309}.fs-notif-cat.clinic{background:#e6efff;color:#1d4ed8}.fs-notif-time{font-size:11px;color:var(--muted,#6b7f88)}.fs-notif-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13.5px;color:var(--text,#12303a)}.fs-notif-msg{font-size:12.5px;color:#3d5660;margin-top:2px;line-height:1.4}.fs-notif-cta{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 12px;border-radius:10px;background:linear-gradient(135deg,#0ea5a4,#2563eb);color:#fff;text-decoration:none;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:12px}.fs-push-presets{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px}.fs-push-preset{width:100%;text-align:left;border:1.5px solid var(--line,#d9e6ea);background:#fff;border-radius:13px;padding:10px 12px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.fs-push-preset[aria-pressed='true']{border-color:#0ea5a4;background:#f0fbfb;box-shadow:0 0 0 2px rgba(14,165,164,.2)}.fs-push-preset b{display:block;font-family:var(--font-head,'Prompt',sans-serif);font-size:13.5px;color:var(--text,#12303a)}.fs-push-preset small{display:block;font-size:12px;color:var(--muted,#6b7f88);margin-top:2px}.fs-push-btn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--teal,#0ea5a4);background:#fff;color:var(--teal-dark,#0b7f7e);border-radius:12px;padding:7px 11px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}.fs-push-btn:hover{background:var(--teal-soft,#f0fbfb)}";
+    document.head.appendChild(s);
   }
   var openCount = 0;
   function open(o) {
@@ -1001,7 +1008,7 @@
         '<ul class="fs-list" id="fsPatList" aria-live="polite">' + list("") + "</ul>",
       actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }],
       onOpen: function (api) { api.q("#fsPatQ").addEventListener("input", function () { api.q("#fsPatList").innerHTML = list(this.value); }); },
-      onAction: function (id, api, b) { if (id === "pick") { /* [Split] staff odontogram is not part of the patient bundle */ api.close(); } }
+      onAction: function (id, api, b) { if (id === "pick") { location.href = "dental_odontogram_staff.html?hn=" + encodeURIComponent(b.getAttribute("data-hn")); } }
     });
   }
 
@@ -1123,7 +1130,7 @@
       toast({ th: "กำลังโทรหาคลินิก " + CLINIC.phone, en: "Calling the clinic " + CLINIC.phone });
       return;
     }
-    var fn = { line: function () { contact("line"); }, dir: function () { contact("dir"); }, patients: patients, settings: settings, terms: terms, reset: reset }[k];
+    var fn = { line: function () { contact("line"); }, dir: function () { contact("dir"); }, patients: patients, settings: settings, terms: terms, reset: reset, notifs: openNotifCenter, "push-send": function () { openPushSender(); } }[k];
     if (!fn) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     fn();
@@ -1138,13 +1145,328 @@
   ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(lpTimer); }, true); });
   window.addEventListener("storage", function (ev) { if (ev.key && ev.key.indexOf(PFX) === 0 && ev.key !== PFX + "lang" && window.FS.onSync) window.FS.onSync(ev.key); });
 
+
+  /* ---------- Drug Allergies (smilewell-allergies) ---------- */
+  var ALLERGY_PRESETS = [
+    { id: "penicillin", th: "เพนิซิลลิน", en: "Penicillin", severity: "high", rth: "ผื่นลมพิษ/หายใจติดขัด", ren: "Rash & dyspnea" },
+    { id: "amoxicillin", th: "อะม็อกซีซิลลิน", en: "Amoxicillin", severity: "high", rth: "ผื่นแพ้ยา/บวม", ren: "Allergic rash & swelling" },
+    { id: "sulfa", th: "ยาซัลฟา", en: "Sulfa", severity: "high", rth: "ผื่นผิวหนังรุนแรง", ren: "Severe skin rash" },
+    { id: "aspirin", th: "แอสไพริน", en: "Aspirin", severity: "medium", rth: "เลือดออกง่าย/ระคายกระเพาะ", ren: "Bleeding / GI irritation" },
+    { id: "ibuprofen", th: "ไอบูโพรเฟน (NSAIDs)", en: "Ibuprofen (NSAIDs)", severity: "medium", rth: "ระคายเคืองกระเพาะ", ren: "GI irritation" },
+    { id: "lidocaine", th: "ยาชาลิโดเคน", en: "Lidocaine", severity: "high", rth: "ใจสั่น/เวียนศีรษะ", ren: "Palpitations / dizziness" },
+    { id: "latex", th: "ยางลาเท็กซ์", en: "Latex", severity: "medium", rth: "ผื่นสัมผัส/คัน", ren: "Contact rash / itching" }
+  ];
+  function allergySeed(hn) {
+    if (!hn || hn === "HN-2569-0001") {
+      return { nkda: false, items: [ALLERGY_PRESETS[0], ALLERGY_PRESETS[4]].map(function (x) { return Object.assign({}, x); }) };
+    }
+    return { nkda: true, items: [] };
+  }
+  function getAllergies(hn) {
+    var k = hn || "HN-2569-0001";
+    var m = store.get("allergies", null);
+    if (!m || typeof m !== "object" || !m[k]) return allergySeed(k);
+    var rec = m[k];
+    if (!Array.isArray(rec.items)) rec.items = [];
+    return rec;
+  }
+  function setAllergies(hn, rec) {
+    var k = hn || "HN-2569-0001";
+    var m = store.get("allergies", {}) || {};
+    m[k] = { nkda: !!rec.nkda || !rec.items.length, items: rec.nkda ? [] : rec.items.slice() };
+    store.set("allergies", m);
+    if (window.FS && window.FS.onSync) window.FS.onSync(PFX + "allergies");
+    return m[k];
+  }
+  function allergyBannerHtml(hn, opts) {
+    opts = opts || {};
+    var k = hn || "HN-2569-0001";
+    var rec = getAllergies(k);
+    var l = lang();
+    var editBtn = opts.edit ? '<button type="button" class="ab-edit" data-fs-allergy-edit="' + esc(k) + '" aria-label="' + esc(l === "en" ? "Edit drug allergies" : "แก้ไขประวัติแพ้ยา") + '">' + esc(l === "en" ? "Edit" : "แก้ไข") + "</button>" : "";
+    if (rec.nkda || !rec.items.length) {
+      return '<div class="fs-allergy-banner nkda" role="status" data-allergy-hn="' + esc(k) + '"><div class="ab-main"><span class="ab-ico" aria-hidden="true">✓</span><div class="ab-txt"><div class="ab-title">' +
+        esc(l === "en" ? "NKDA — No Known Drug Allergies" : "NKDA — ไม่พบประวัติแพ้ยา") + "</div></div></div>" + editBtn + "</div>";
+    }
+    var names = rec.items.map(function (it) { return L(it); }).join(", ");
+    var reacts = rec.items.map(function (it) { var r = l === "en" ? (it.ren || it.rth || "") : (it.rth || it.ren || ""); return r ? L(it) + ": " + r : ""; }).filter(Boolean).join(" · ");
+    return '<div class="fs-allergy-banner" role="alert" data-allergy-hn="' + esc(k) + '"><div class="ab-main"><span class="ab-ico" aria-hidden="true">!</span><div class="ab-txt"><div class="ab-title">' +
+      esc((l === "en" ? "⚠️ Drug Allergy: " : "⚠️ แพ้ยา: ") + names) + "</div>" +
+      (reacts ? '<div class="ab-sub">' + esc(reacts) + "</div>" : "") + "</div></div>" + editBtn + "</div>";
+  }
+  function allergyBadgeHtml(hn) {
+    var rec = getAllergies(hn || "HN-2569-0001");
+    if (rec.nkda || !rec.items.length) return "";
+    var names = rec.items.map(function (it) { return L(it); }).join(", ");
+    return '<div class="fs-allergy-badge" role="note">' + esc((lang() === "en" ? "⚠️ Allergy: " : "⚠️ แพ้ยา: ") + names) + "</div>";
+  }
+  function openAllergyEditor(hn, onDone) {
+    var k = hn || "HN-2569-0001";
+    var cur = getAllergies(k);
+    var st = { nkda: !!cur.nkda || !cur.items.length, items: cur.items.map(function (x) { return Object.assign({}, x); }) };
+    function hasId(id) { return st.items.some(function (x) { return x.id === id; }); }
+    function chipsHtml() {
+      var l = lang();
+      var h = '<div class="fs-chip-grid">';
+      h += '<button type="button" class="fs-chip nkda-chip" data-fs-act="nkda" aria-pressed="' + (st.nkda && !st.items.length) + '">' + esc(l === "en" ? "✓ No Known Drug Allergies (NKDA)" : "✓ ไม่มีประวัติแพ้ยา (NKDA)") + "</button>";
+      ALLERGY_PRESETS.forEach(function (p) {
+        h += '<button type="button" class="fs-chip" data-fs-act="tog" data-aid="' + p.id + '" aria-pressed="' + (!st.nkda && hasId(p.id)) + '">' + esc(L(p)) + "</button>";
+      });
+      st.items.forEach(function (it) {
+        if (!ALLERGY_PRESETS.some(function (p) { return p.id === it.id; })) {
+          h += '<button type="button" class="fs-chip" data-fs-act="tog" data-aid="' + esc(it.id) + '" aria-pressed="true">' + esc(L(it)) + " ×</button>";
+        }
+      });
+      return h + "</div>";
+    }
+    var html = '<div id="fsAlChips">' + chipsHtml() + '</div>' +
+      '<div class="fs-allergy-add"><input type="text" id="fsAlCustom" maxlength="50" placeholder="' + esc(L({ th: "เพิ่มยาที่แพ้อื่น ๆ (ไม่บังคับ)", en: "Add other allergy (optional)" })) + '" aria-label="' + esc(L({ th: "เพิ่มยาที่แพ้อื่น ๆ", en: "Add other allergy" })) + '">' +
+      '<button type="button" class="fs-btn sm" data-fs-act="addcustom">' + esc(L({ th: "+ เพิ่ม", en: "+ Add" })) + "</button></div>";
+    open({
+      title: { th: "แก้ไขประวัติการแพ้ยา", en: "Edit Drug Allergies" },
+      sub: { th: "แตะเลือกได้เลย ไม่ต้องพิมพ์ · ซิงก์อัตโนมัติทั้งฝั่งคนไข้และคลินิก", en: "Tap to toggle · Syncs live between patient & clinic" },
+      html: html,
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "save", cls: "primary", label: { th: "บันทึกประวัติแพ้ยา", en: "Save Allergies" } }],
+      onAction: function (id, api, b) {
+        if (id === "nkda") {
+          st.nkda = true; st.items = [];
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "tog") {
+          var aid = b.getAttribute("data-aid");
+          if (hasId(aid)) {
+            st.items = st.items.filter(function (x) { return x.id !== aid; });
+            if (!st.items.length) st.nkda = true;
+          } else {
+            var p = ALLERGY_PRESETS.filter(function (x) { return x.id === aid; })[0];
+            if (p) { st.nkda = false; st.items.push(Object.assign({}, p)); }
+          }
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "addcustom") {
+          var inp = api.q("#fsAlCustom");
+          var val = (inp.value || "").trim();
+          if (!val) return true;
+          st.nkda = false;
+          st.items.push({ id: "c-" + Date.now().toString(36), th: val, en: val, severity: "medium", rth: "แจ้งโดยผู้ป่วย/คลินิก", ren: "Reported" });
+          inp.value = "";
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "save") {
+          setAllergies(k, st);
+          toast(st.nkda || !st.items.length ? { th: "บันทึกแล้ว: ไม่พบประวัติแพ้ยา (NKDA)", en: "Saved: No Known Drug Allergies (NKDA)" } : { th: "อัปเดตประวัติแพ้ยาแล้ว (" + st.items.length + " รายการ)", en: "Drug allergies updated (" + st.items.length + ")" });
+          if (onDone) onDone();
+        }
+      }
+    });
+  }
+  var allergiesApi = { PRESETS: ALLERGY_PRESETS, get: getAllergies, set: setAllergies, bannerHtml: allergyBannerHtml, badgeHtml: allergyBadgeHtml, openEditor: openAllergyEditor };
+
+  /* ---------- In-App Push Notifications (smilewell-notifications) ---------- */
+  function seedNotifs() {
+    return [
+      { id: "n-seed-1", cat: "appt", unread: true, unseen: true,
+        th: "แจ้งเตือนนัดหมายล่วงหน้า", en: "Appointment Reminder",
+        bth: "นัดตรวจกับ ทพญ. ปวีณา ศรีสุข พรุ่งนี้ 10:00 น. (ห้อง 2)",
+        ben: "Appointment with Dr. Paweena Srisuk tomorrow at 10:00 (Room 2)",
+        timeTh: "วันนี้ 09:00 น.", timeEn: "Today, 09:00", cta: null },
+      { id: "n-seed-2", cat: "recall", unread: true, unseen: false,
+        th: "ถึงรอบตรวจสุขภาพฟันและขูดหินปูน 6 เดือน", en: "6-Month Checkup & Scaling Recall",
+        bth: "ครบ 6 เดือนแล้ว แนะนำจองคิวขูดหินปูนเพื่อสุขภาพเหงือกที่ดี",
+        ben: "It's been 6 months — book a scaling checkup to keep your gums healthy.",
+        timeTh: "เมื่อวาน 14:30 น.", timeEn: "Yesterday, 14:30", cta: "dental_booking_flow.html" }
+    ];
+  }
+  function notifList() {
+    var list = store.get("notifications", null);
+    if (!Array.isArray(list)) { list = seedNotifs(); store.set("notifications", list); }
+    return list;
+  }
+  function unreadCount() { return notifList().filter(function (n) { return n.unread; }).length; }
+  function syncBell() {
+    var c = unreadCount();
+    document.querySelectorAll("[data-fs-bell-badge]").forEach(function (el) {
+      el.textContent = c > 9 ? "9+" : String(c);
+      el.hidden = c === 0;
+    });
+  }
+  function pushNotif(item) {
+    var list = notifList();
+    var now = new Date();
+    var hh = pad(now.getHours()), mm = pad(now.getMinutes());
+    var rec = Object.assign({
+      id: "n-" + Date.now().toString(36) + Math.floor(Math.random() * 99),
+      cat: "clinic", unread: true, unseen: true,
+      timeTh: "เมื่อสักครู่ (" + hh + ":" + mm + " น.)", timeEn: "Just now (" + hh + ":" + mm + ")"
+    }, item);
+    list.unshift(rec);
+    store.set("notifications", list);
+    syncBell();
+    try {
+      if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
+        new window.Notification(L(rec), { body: lang() === "en" ? rec.ben : rec.bth });
+      }
+    } catch (e) {}
+    return rec;
+  }
+  function markAllRead() {
+    var list = notifList().map(function (n) { return Object.assign({}, n, { unread: false, unseen: false }); });
+    store.set("notifications", list);
+    syncBell();
+  }
+  var bannerTimer = null;
+  function showPushBanner(item) {
+    if (!item) return;
+    var host = document.querySelector(".screen") || document.body;
+    var old = host.querySelector(".fs-push-banner");
+    if (old) old.remove();
+    var el = document.createElement("div");
+    el.className = "fs-push-banner";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    var l = lang();
+    var catLabel = { appt: { th: "แจ้งเตือนนัดหมาย", en: "Appointment" }, recall: { th: "นัดตรวจซ้ำ 6 เดือน", en: "6-Mo Recall" }, clinic: { th: "คลินิกทันตกรรมฟ้าใส", en: "Fahsai Clinic" } }[item.cat] || { th: "แจ้งเตือน", en: "Notification" };
+    el.innerHTML =
+      '<div class="fs-push-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg></div>' +
+      '<div class="fs-push-body"><div class="fs-push-top"><span>' + esc(L(catLabel)) + '</span><span>' + esc(l === "en" ? "now" : "ตอนนี้") + '</span></div><div class="fs-push-title">' + esc(L(item)) + '</div><div class="fs-push-msg">' + esc(l === "en" ? item.ben : item.bth) + '</div></div>' +
+      '<div class="fs-push-acts"><button type="button" class="fs-push-view">' + esc(l === "en" ? "View" : "ดู") + '</button><button type="button" class="fs-push-x" aria-label="' + esc(l === "en" ? "Dismiss" : "ปิด") + '">×</button></div>';
+    host.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add("show"); });
+    function dismiss() { el.classList.remove("show"); setTimeout(function () { if (el.parentNode) el.remove(); }, 280); }
+    el.querySelector(".fs-push-x").addEventListener("click", function (ev) { ev.stopPropagation(); dismiss(); });
+    el.addEventListener("click", function () { dismiss(); openNotifCenter(); });
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(dismiss, 5500);
+  }
+  function checkUnseen() {
+    var list = notifList();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) { if (list[i].unseen) { idx = i; break; } }
+    if (idx >= 0) {
+      var target = Object.assign({}, list[idx]);
+      list[idx].unseen = false;
+      store.set("notifications", list);
+      showPushBanner(target);
+    }
+    syncBell();
+  }
+  function openNotifCenter() {
+    var CAT = { appt: { th: "นัดหมาย", en: "Appointment" }, recall: { th: "นัดตรวจซ้ำ 6 เดือน", en: "6-Mo Recall" }, clinic: { th: "คลินิก", en: "Clinic" } };
+    function renderItems() {
+      var list = notifList(), l = lang();
+      if (!list.length) return '<p style="color:var(--muted);text-align:center;padding:18px 0">' + esc(l === "en" ? "No notifications" : "ไม่มีการแจ้งเตือน") + "</p>";
+      return '<ul class="fs-notif-list">' + list.map(function (n) {
+        var c = CAT[n.cat] || CAT.clinic;
+        var ctaHtml = "";
+        if (n.cta === "dental_booking_flow.html") {
+          ctaHtml = '<a class="fs-notif-cta" href="dental_booking_flow.html">' + esc(l === "en" ? "Book Now →" : "จองนัดเลย →") + "</a>";
+        } else if (n.cta === "dental_payment.html") {
+          ctaHtml = '<a class="fs-notif-cta" href="dental_payment.html">' + esc(l === "en" ? "View Balance →" : "ดูยอดชำระ →") + "</a>";
+        }
+        return '<li class="fs-notif-item' + (n.unread ? " unread" : "") + '"><div class="fs-notif-head"><span class="fs-notif-cat ' + esc(n.cat || "clinic") + '">' + esc(L(c)) + '</span><span class="fs-notif-time">' + esc(l === "en" ? (n.timeEn || "") : (n.timeTh || "")) + '</span></div><div class="fs-notif-title">' + esc(L(n)) + '</div><div class="fs-notif-msg">' + esc(l === "en" ? n.ben : n.bth) + "</div>" + ctaHtml + "</li>";
+      }).join("") + "</ul>";
+    }
+    open({
+      title: { th: "การแจ้งเตือน (App Push)", en: "Notifications (App Push)" },
+      sub: { th: "แจ้งเตือนนัดหมายและนัดตรวจซ้ำ 6 เดือนในแอปโดยตรง", en: "In-app appointment & 6-month recall alerts" },
+      html: '<div id="fsNotifWrap">' + renderItems() + "</div>",
+      actions: [
+        { id: "markread", label: { th: "อ่านทั้งหมดแล้ว", en: "Mark all read" } },
+        { id: "testpush", cls: "primary", label: { th: "ทดสอบ Push แจ้งเตือน", en: "Test Push" } }
+      ],
+      onAction: function (id, api) {
+        if (id === "markread") {
+          markAllRead();
+          api.q("#fsNotifWrap").innerHTML = renderItems();
+          toast({ th: "ทำเครื่องหมายว่าอ่านทั้งหมดแล้ว", en: "All notifications marked read" });
+          return true;
+        }
+        if (id === "testpush") {
+          var item = pushNotif({
+            cat: "recall",
+            th: "ถึงรอบตรวจสุขภาพฟัน 6 เดือน (ทดสอบ Push)",
+            en: "6-Month Checkup Recall (Test Push)",
+            bth: "คลินิกทันตกรรมฟ้าใสแนะนำจองคิวขูดหินปูนและตรวจช่องปาก",
+            ben: "Fahsai Dental Clinic recommends booking your 6-month scaling checkup.",
+            cta: "dental_booking_flow.html"
+          });
+          item.unseen = false;
+          var list = notifList(); if (list[0]) { list[0].unseen = false; store.set("notifications", list); }
+          api.close();
+          setTimeout(function () { showPushBanner(item); }, 180);
+          return true;
+        }
+      }
+    });
+  }
+  var PUSH_PRESETS = [
+    { id: "appt1d", cat: "appt",
+      th: "แจ้งเตือนนัดล่วงหน้า 1 วัน", en: "1-Day Appointment Reminder",
+      bth: "เตือนนัดตรวจกับ ทพญ. ปวีณา ศรีสุข พรุ่งนี้ 10:00 น. กรุณามาก่อนเวลา 10 นาที",
+      ben: "Reminder: Appointment with Dr. Paweena Srisuk tomorrow at 10:00. Please arrive 10 mins early.", cta: null },
+    { id: "recall6m", cat: "recall",
+      th: "แจ้งเตือนนัดตรวจซ้ำ/ขูดหินปูน 6 เดือน", en: "6-Month Recall Reminder",
+      bth: "ครบ 6 เดือนแล้ว แนะนำจองคิวตรวจสุขภาพฟันและขูดหินปูนที่คลินิกทันตกรรมฟ้าใส",
+      ben: "It's been 6 months! Book your checkup & scaling visit at Fahsai Dental Clinic.", cta: "dental_booking_flow.html" },
+    { id: "balance", cat: "clinic",
+      th: "แจ้งเตือนยอดค้างชำระ", en: "Balance Reminder",
+      bth: "แจ้งยอดค้างชำระ ฿9,000 สามารถตรวจสอบและชำระเงินผ่านแอปได้ทันที",
+      ben: "Reminder of ฿9,000 outstanding balance. Review and pay directly in the app.", cta: "dental_payment.html" }
+  ];
+  function openPushSender(opts) {
+    opts = opts || {};
+    var pName = opts.patientName || L(PATIENTS[0]);
+    var sel = opts.preset || "appt1d";
+    function presetsHtml() {
+      var l = lang();
+      return '<div class="fs-push-presets">' + PUSH_PRESETS.map(function (p) {
+        return '<button type="button" class="fs-push-preset" data-fs-act="psel" data-pid="' + p.id + '" aria-pressed="' + (p.id === sel) + '"><span><b>' + esc(L(p)) + '</b><small>' + esc(l === "en" ? p.ben : p.bth) + "</small></span></button>";
+      }).join("") + "</div>";
+    }
+    open({
+      title: { th: "ส่ง Push แจ้งเตือนในแอป", en: "Send In-App Push" },
+      sub: { th: "ส่งตรงเข้าแอปคนไข้ (" + pName + ") โดยไม่ต้องใช้ LINE", en: "Push directly to patient's app (" + pName + ") — no LINE required" },
+      html: '<div id="fsPushPresets">' + presetsHtml() + "</div>",
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "send", cls: "primary", label: { th: "ส่ง Push เลย", en: "Send App Push" } }],
+      onAction: function (id, api, b) {
+        if (id === "psel") {
+          sel = b.getAttribute("data-pid");
+          api.q("#fsPushPresets").innerHTML = presetsHtml();
+          return true;
+        }
+        if (id === "send") {
+          var p = PUSH_PRESETS.filter(function (x) { return x.id === sel; })[0] || PUSH_PRESETS[0];
+          pushNotif({
+            cat: p.cat, th: p.th, en: p.en,
+            bth: p.bth + (pName ? " · " + pName : ""),
+            ben: p.ben + (pName ? " · " + pName : ""),
+            cta: p.cta, patient: pName
+          });
+          toast({ th: "ส่ง Push แจ้งเตือนเข้าแอปคนไข้แล้ว", en: "In-app Push notification sent to patient" });
+          if (opts.onSent) opts.onSent(p);
+        }
+      }
+    });
+  }
+  var notifsApi = { list: notifList, unreadCount: unreadCount, push: pushNotif, markAllRead: markAllRead, openCenter: openNotifCenter, showBanner: showPushBanner, checkUnseen: checkUnseen, syncBell: syncBell, openSender: openPushSender };
+
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-fs-allergy-edit]") : null;
+    if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    openAllergyEditor(b.getAttribute("data-fs-allergy-edit"));
+  });
+
   ensureCss();
   window.FS = {
     store: store, lang: lang, L: L, esc: esc, pad: pad, dkey: dkey, parseDate: parseDate, fmtDate: fmtDate, baht: baht,
     seedKey: seedKey, bookings: bookings, addBooking: addBooking, updateBooking: updateBooking, setOv: setOv, applyOv: applyOv,
     patchAppt: patchAppt, bookingToAppt: bookingToAppt, paid: paid, balance: balance,
     toast: toast, open: open, copy: copy, download: download, dial: dial, contact: contact, patients: patients,
-    settings: settings, settingsVal: settingsVal, terms: terms, remind: remind, reset: reset, PATIENTS: PATIENTS, CLINIC: CLINIC, onSync: null
+    settings: settings, settingsVal: settingsVal, terms: terms, remind: remind, reset: reset, PATIENTS: PATIENTS, CLINIC: CLINIC, allergies: allergiesApi, notifs: notifsApi, onSync: null
   };
 })();
 </script>
@@ -1691,7 +2013,7 @@
       dentistName: { th: DENTISTS[s.dentist].th, en: DENTISTS[s.dentist].en }, room: DENT_ROOMS[s.dentist],
       teeth: state.teeth.slice(),
       symptom: state.symptom ? (state.symptom === "other" ? { th: state.other.trim(), en: state.other.trim() } : { th: sym.th, en: sym.en }) : null,
-      name: state.name.trim(), phone: state.phone.trim(), hn: "HN-2569-0001", status: "pending", createdAt: new Date().toISOString()
+      name: state.name.trim(), patientName: state.name.trim(), phone: state.phone.trim(), hn: "HN-2569-0001", status: "pending", createdAt: new Date().toISOString()
     });
     $("calBtn").href = "dental_weekly_calendar.html?ref=" + encodeURIComponent(state.ref);
   }
@@ -1907,6 +2229,8 @@
   });
 })();
 </script>
+
+<script>(function(){ if(window.FS && FS.notifs){ FS.notifs.syncBell(); window.addEventListener("storage", function(){ FS.notifs.syncBell(); }); } })();</script>
 </body>
 </html>
 
