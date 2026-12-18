@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<!--
+  SmileWell Dental Clinic — Admin Dashboard (clinic owner / manager)
+  =====================================================================
+  ASSUMPTIONS:
+  1. Design system (CSS variables incl. the --st-* status colours, Prompt/Sarabun
+     fonts, 390px iPhone frame on desktop, header, TH/EN toggle, toast, floating
+     button, staff bottom nav) is copied from dental_staff_dashboard.html.
+     Language uses localStorage "smilewell-lang" (default Thai, Thai dates in the
+     Buddhist era).
+  2. Admin identity (sample, fictional): "คุณบริหาร ใจดี / Borihan Jaidee",
+     Clinic Manager. Greeting changes with the time of day.
+  3. Appointments reuse the Staff Dashboard lists exactly: SAMPLE (the Weekly
+     Calendar patient's appointments, HN-2569-0001 สมชาย มหาธาดา) and EXTRA
+     (other sample patients), relative to the real current date, weeks start Monday.
+     For "This month" and previous-period comparisons, earlier weeks of this month
+     and all of last month are filled with deterministic sample appointments
+     (seeded generator, 2-5 per open day, closed Sundays), so the numbers are the
+     same on every reload. Last week onward always comes from SAMPLE/EXTRA.
+  4. Revenue is estimated from the Booking Flow starting prices used by the Staff
+     Dashboard (scaling 800, filling 700, check-up 300, root canal 4,500,
+     extraction 800, whitening 3,500) for every appointment in the period,
+     including upcoming ones. "Collected" = appointments before today.
+  5. New patients (sample): today 1 (0 on Sundays), this week 2, this month 7.
+  6. No-show / cancellation rate: cancelled or no-show appointments / all booked
+     appointments in the period. The sample data has no cancellations in these
+     periods (the cancelled whitening in Treatment History was on 2 Aug 2026);
+     a few generated history appointments are marked no-show.
+  7. Outstanding balance = Payment page pending invoices INV-2026-0015 and
+     INV-2026-0014, ฿4,500 each = ฿9,000, patient HN-2569-0001. It does not change
+     with the period switcher.
+  8. Dentist utilisation = booked appointments / capacity. Capacity matches the
+     Staff Dashboard: 12 slots per dentist per week, i.e. 2 per open day (Mon-Sat);
+     month = 12 x open days / 6.
+  9. Staff on duty (sample): receptionist Malee Srisawat, the 3 dentists and a
+     fictional dental assistant (Preeya Saengthong). Everyone is off on Sundays.
+  10. Low-stock supplies and the activity feed are sample data. Quick actions,
+      reorder and Patients/Settings nav items only show toasts (demo).
+  11. Staff bottom nav: Dashboard (this page, active), Calendar ->
+      dental_weekly_calendar.html, Patients, Odontogram -> dental_odontogram_staff.html,
+      Settings. The floating "+ New" button links to dental_booking_flow.html and
+      tucks away while scrolling, as on the patient pages. Other files unchanged.
+  [Rename] Clinic renamed to "คลินิกทันตกรรมฟ้าใส" / "Fahsai Dental Clinic"; the short brand
+     in the app bar is "ฟ้าใส" / "Fahsai". File names and localStorage keys keep the old
+     "smilewell" prefix on purpose so links and saved state keep working.
+  [Interactive] Wired for a clickable demo (Dec 2026): an identical inline helper <script> ("FS",
+     placed before the page script) handles shared state in localStorage (smilewell-bookings,
+     smilewell-appt-overrides, smilewell-payment, smilewell-odontogram, smilewell-settings,
+     smilewell-staff-extra, smilewell-supply-orders, smilewell-reminders), bottom sheets/modals,
+     contact sheets (LINE / directions with copy + map placeholder), the staff patient list and
+     settings, and "Reset demo data" (long-press the logo, or the small link on Profile/Admin/Settings),
+     which clears every smilewell-* key. File names and keys are unchanged. Originals backed up in
+     /workspace/backup-pre-interactive/.
+  [Split] Clinic-only mockup bundle (/clinic/): links to patient-side pages were changed so the bundle
+     stays within the 3 clinic pages: bottom-nav "ปฏิทิน / Calendar": href dental_weekly_calendar.html -> "#" + bilingual toast; floating "+ นัดใหม่ / New" button: href dental_booking_flow.html -> "#" + bilingual toast; outstanding-invoices link "ดูหน้าการชำระเงิน / Open Payment page" -> "ไปแดชบอร์ดเจ้าหน้าที่ / Open Staff Dashboard" (dental_staff_dashboard.html).
+     localStorage keys (smilewell-*) and the FS helper are unchanged, so bookings and payments made in
+     /patient/ on the same site are still shown here.
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ฟ้าใส / Fahsai — แดชบอร์ดผู้บริหาร / Admin Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+  :root {
+    --teal: #0ea5a4;
+    --teal-dark: #0b7f7e;
+    --teal-light: #e0f7f6;
+    --teal-soft: #f0fbfb;
+    --blue: #2563eb;
+    --blue-light: #e6efff;
+    --bg: #eef5f7;
+    --card: #ffffff;
+    --text: #12303a;
+    --muted: #6b7f88;
+    --line: #d9e6ea;
+    --danger: #dc4c4c;
+    --success: #16a34a;
+    --amber: #f59e0b;
+    --radius: 18px;
+    --radius-sm: 12px;
+    --shadow: 0 6px 20px rgba(18, 48, 58, 0.08);
+    --shadow-lg: 0 24px 60px rgba(10, 40, 50, 0.28);
+    --font-head: "Prompt", "Sarabun", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Sarabun", "Prompt", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --phone-w: 390px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-body);
+    color: var(--text);
+    background: linear-gradient(160deg, #d7eef0 0%, #e9f1fb 55%, #f4f8fb 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; }
+  [hidden] { display: none !important; }
+
+  :focus { outline: none; }
+  h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
+  :focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* ---------- Desktop stage ---------- */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .stage-caption { font-family: var(--font-head); color: var(--teal-dark); font-weight: 600; letter-spacing: .3px; }
+
+  /* ---------- iPhone frame ---------- */
+  .phone {
+    position: relative;
+    width: calc(var(--phone-w) + 24px);
+    height: 868px;
+    max-height: calc(100vh - 90px);
+    background: #0b1418;
+    border-radius: 56px;
+    padding: 12px;
+    box-shadow: var(--shadow-lg), inset 0 0 0 2px #2a3a40;
+  }
+  .phone::before, .phone::after {
+    content: ""; position: absolute; left: -3px; width: 3px; border-radius: 3px 0 0 3px; background: #1d2b30;
+  }
+  .phone::before { top: 150px; height: 60px; }
+  .phone::after { top: 224px; height: 60px; }
+  .screen {
+    position: relative;
+    width: var(--phone-w);
+    height: 100%;
+    background: var(--bg);
+    border-radius: 45px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .island {
+    position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+    width: 118px; height: 32px; background: #0b1418; border-radius: 20px; z-index: 30;
+  }
+  .statusbar {
+    height: 52px; flex: 0 0 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 30px 0 34px; font-family: var(--font-head); font-weight: 600; font-size: 14px;
+    background: var(--card);
+  }
+  .statusbar .sb-icons { display: flex; gap: 6px; align-items: center; }
+  .home-indicator {
+    position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);
+    width: 130px; height: 5px; border-radius: 3px; background: #0b1418; opacity: .85; z-index: 30;
+  }
+
+  /* ---------- App header ---------- */
+  .app-header {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 16px 12px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-logo {
+    width: 38px; height: 38px; border-radius: 12px; flex: 0 0 38px;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    display: grid; place-items: center; color: #fff;
+  }
+  .brand-name { font-family: var(--font-head); font-weight: 700; font-size: 17px; line-height: 1.1; }
+  .brand-name span { color: var(--teal); }
+  .brand-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lang-toggle {
+    display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; flex: 0 0 auto;
+  }
+  .lang-toggle button {
+    border: 0; background: transparent; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    font-family: var(--font-head); font-weight: 600; font-size: 12.5px; color: var(--muted);
+  }
+  .lang-toggle button[aria-pressed="true"] { background: var(--teal); color: #fff; box-shadow: 0 2px 6px rgba(14,165,164,.35); }
+
+  /* ---------- Scroll area ---------- */
+  .content {
+    flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+    padding: 16px 16px 110px;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .content::-webkit-scrollbar { width: 0; }
+
+  /* ===================== Admin Dashboard (page-specific) ===================== */
+  :root {
+    --st-confirmed: #15803d;   --st-confirmed-bg: #dcfce7;   --st-confirmed-text: #14532d;
+    --st-pending: #d97706;     --st-pending-bg: #fef3c7;     --st-pending-text: #78350f;
+    --st-urgent: #dc2626;      --st-urgent-bg: #fee2e2;      --st-urgent-text: #991b1b;
+    --st-rescheduled: #7c3aed; --st-rescheduled-bg: #ede9fe; --st-rescheduled-text: #5b21b6;
+  }
+  .badge { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-family: var(--font-head); font-weight: 600; font-size: 11.5px; border-radius: 999px; padding: 3px 9px; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.confirmed, .badge.onduty { background: var(--st-confirmed-bg); color: var(--st-confirmed-text); }
+  .badge.pending { background: var(--st-pending-bg); color: var(--st-pending-text); }
+  .badge.off { background: var(--bg); color: var(--muted); }
+  .badge.low { background: var(--st-urgent-bg); color: var(--st-urgent-text); }
+  .badge.info { background: var(--blue-light); color: var(--blue); }
+
+  /* Greeting */
+  .greet { background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .greet::after { content: ""; position: absolute; right: -30px; top: -40px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.10); }
+  .greet .avatar { width: 46px; height: 46px; border-radius: 50%; flex: 0 0 46px; background: rgba(255,255,255,.22); display: grid; place-items: center; font-family: var(--font-head); font-weight: 700; font-size: 17px; border: 2px solid rgba(255,255,255,.55); }
+  .greet .hi { font-size: 12.5px; opacity: .9; }
+  .greet h1 { font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .greet .role { font-size: 12.5px; opacity: .92; margin-top: 1px; }
+  .greet .date { font-size: 12px; margin-top: 5px; display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 9px; position: relative; z-index: 1; }
+
+  /* Period switcher */
+  .period { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-bottom: 8px; box-shadow: var(--shadow); }
+  .period button { border: 0; background: transparent; border-radius: 999px; padding: 8px 4px; cursor: pointer; font-family: var(--font-head); font-weight: 600; font-size: 13px; color: var(--muted); }
+  .period button[aria-pressed="true"] { background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff; box-shadow: 0 3px 8px rgba(14,165,164,.3); }
+  .period-range { text-align: center; font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+
+  /* Section heads */
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+  .section-head h2 { font-size: 16.5px; font-weight: 700; }
+  .section-head .count { font-size: 12.5px; color: var(--muted); text-align: right; flex: 0 0 auto; }
+  .section-head h2 { min-width: 0; }
+  .block { margin-bottom: 18px; }
+  .panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 12px 11px; min-width: 0; }
+  .kpi.wide { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+  .kpi .k-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px; background: var(--teal-light); color: var(--teal-dark); }
+  .kpi.wide .k-ico { margin-bottom: 0; width: 38px; height: 38px; }
+  .kpi.blue .k-ico { background: var(--blue-light); color: var(--blue); }
+  .kpi.warn .k-ico { background: var(--st-pending-bg); color: var(--st-pending-text); }
+  .kpi.bad .k-ico { background: var(--st-urgent-bg); color: var(--st-urgent-text); }
+  .kpi b { display: block; font-family: var(--font-head); font-weight: 700; font-size: 23px; line-height: 1.15; color: var(--text); overflow-wrap: anywhere; }
+  .kpi .k-lbl { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+  .kpi .k-sub { display: block; font-size: 11.5px; color: var(--teal-dark); margin-top: 3px; line-height: 1.3; }
+  .kpi .k-sub.down { color: var(--st-urgent-text); }
+  .kpi .k-sub.flat { color: var(--muted); }
+  .kpi .delta { font-family: var(--font-head); font-weight: 600; font-size: 12px; border-radius: 999px; padding: 3px 9px; background: var(--st-confirmed-bg); color: var(--st-confirmed-text); white-space: nowrap; }
+  .kpi .delta.down { background: var(--st-urgent-bg); color: var(--st-urgent-text); }
+  .kpi .delta.flat { background: var(--bg); color: var(--muted); }
+
+  /* Charts */
+  .chart-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 12px 8px; }
+  .chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px 6px; }
+  .chart-total b { font-family: var(--font-head); font-size: 20px; }
+  .chart-total span { font-size: 12px; color: var(--muted); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); padding: 4px 2px 2px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .svc-row { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; }
+  .svc-name { font-size: 13px; font-weight: 600; line-height: 1.2; }
+  .svc-name small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .svc-bar { height: 12px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+  .svc-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--blue)); transition: width .4s ease; }
+  .svc-val { font-family: var(--font-head); font-weight: 600; font-size: 12.5px; text-align: right; white-space: nowrap; }
+  .svc-val small { display: block; font-family: var(--font-body); font-weight: 400; color: var(--muted); font-size: 11px; }
+  .muted-note { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+
+  /* Dentists */
+  .den-row { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .den-row:last-child { border-bottom: 0; }
+  .den-top { display: flex; align-items: center; gap: 10px; }
+  .den-av { width: 36px; height: 36px; border-radius: 12px; flex: 0 0 36px; display: grid; place-items: center; color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; background: linear-gradient(135deg, var(--teal), var(--blue)); }
+  .den-av.d1 { background: linear-gradient(135deg, #0ea5a4, #0b7f7e); }
+  .den-av.d2 { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+  .den-av.d3 { background: linear-gradient(135deg, #14b8a6, #2563eb); }
+  .den-info { flex: 1 1 auto; min-width: 0; }
+  .den-name { font-family: var(--font-head); font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+  .den-sub { font-size: 12px; color: var(--muted); }
+  .den-pct { font-family: var(--font-head); font-weight: 700; font-size: 16px; color: var(--teal-dark); }
+  .bar { height: 8px; border-radius: 999px; background: var(--bg); margin-top: 8px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--blue)); transition: width .4s ease; }
+  .den-load { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Invoices */
+  .inv { list-style: none; margin: 0; padding: 0; }
+  .inv li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .inv li:last-child { border-bottom: 0; }
+  .inv .i-ref { font-family: var(--font-head); font-weight: 600; font-size: 14px; }
+  .inv .i-amt { font-family: var(--font-head); font-weight: 700; font-size: 15px; text-align: right; }
+  .inv .i-meta { font-size: 12.5px; color: var(--muted); }
+  .inv .i-st { text-align: right; }
+  .inv-total { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .inv-total b { font-family: var(--font-head); font-size: 17px; color: var(--st-urgent-text); }
+  .link-btn { margin-top: 10px; width: 100%; border: 1.5px solid var(--teal); background: var(--teal-soft); color: var(--teal-dark); border-radius: 12px; padding: 9px; font-family: var(--font-head); font-weight: 600; font-size: 13.5px; cursor: pointer; text-decoration: none; display: block; text-align: center; }
+
+  /* Activity */
+  .feed { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; }
+  .feed::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+  .feed li { position: relative; padding: 0 0 12px 8px; }
+  .feed li:last-child { padding-bottom: 0; }
+  .feed li::before { content: ""; position: absolute; left: -18px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--card); border: 3px solid var(--teal); }
+  .feed li.pay::before { border-color: var(--st-pending); }
+  .feed li.alert::before { border-color: var(--st-urgent); }
+  .feed li.book::before { border-color: var(--blue); }
+  .f-text { font-size: 13.5px; line-height: 1.35; }
+  .f-text b { font-weight: 600; }
+  .f-time { font-size: 11.5px; color: var(--muted); }
+
+  /* Staff */
+  .staff { list-style: none; margin: 0; padding: 0; }
+  .staff li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .staff li:last-child { border-bottom: 0; }
+  .s-av { width: 36px; height: 36px; border-radius: 50%; flex: 0 0 36px; display: grid; place-items: center; background: var(--teal-light); color: var(--teal-dark); font-family: var(--font-head); font-weight: 700; font-size: 14px; }
+  .s-main { flex: 1 1 auto; min-width: 0; }
+  .s-name { font-family: var(--font-head); font-weight: 600; font-size: 14px; line-height: 1.25; }
+  .s-role { font-size: 12px; color: var(--muted); }
+
+  /* Stock */
+  .stock { list-style: none; margin: 0; padding: 0; }
+  .stock li { padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .stock li:last-child { border-bottom: 0; }
+  .st-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .st-name { font-family: var(--font-head); font-weight: 600; font-size: 14px; }
+  .st-bar { height: 7px; border-radius: 999px; background: var(--bg); margin-top: 7px; overflow: hidden; }
+  .st-bar span { display: block; height: 100%; border-radius: 999px; background: var(--st-urgent); }
+  .st-bar.mid span { background: var(--st-pending); }
+  .st-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .reorder { margin-top: 10px; width: 100%; border: 0; background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff; border-radius: 12px; padding: 10px; font-family: var(--font-head); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+
+  /* Quick actions */
+  .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .qa button, .qa a { border: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--text); font-family: var(--font-head); font-weight: 600; font-size: 13.5px; line-height: 1.25; }
+  .qa .q-ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--teal-light); color: var(--teal-dark); }
+  .qa .blue .q-ico { background: var(--blue-light); color: var(--blue); }
+  .qa small { font-family: var(--font-body); font-weight: 400; color: var(--muted); font-size: 11.5px; }
+
+  /* Floating button: tuck away while scrolling */
+  .fab { transition: transform .25s ease, opacity .25s ease; }
+  .fab.fab-tucked { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .fab, .svc-bar span, .bar span { transition: none; } }
+
+  .fab-spacer { height: 72px; }
+  /* ---------- Floating action button ---------- */
+  .fab {
+    position: absolute; right: 16px; bottom: 92px; z-index: 16; text-decoration: none;
+    height: 46px; padding: 0 16px 0 13px; border-radius: 999px; border: 0; cursor: pointer;
+    background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff;
+    display: flex; align-items: center; gap: 7px; font-family: var(--font-head); font-weight: 600; font-size: 14px;
+    box-shadow: 0 8px 20px rgba(37,99,235,.32);
+  }
+
+  /* ---------- Bottom nav ---------- */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; height: 78px;
+    background: var(--card); border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 20px;
+  }
+  .nav-item {
+    border: 0; background: none; cursor: pointer; text-decoration: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--muted); font-size: 10.5px; font-family: var(--font-head); font-weight: 500; border-radius: 10px;
+  }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item.active { color: var(--teal-dark); font-weight: 700; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: absolute; left: 50%; top: 104px; transform: translate(-50%, -12px);
+    background: rgba(18,48,58,.94); color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 500; z-index: 40; max-width: 88%; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; box-shadow: 0 8px 20px rgba(0,0,0,.2);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: rgba(190,50,50,.95); }
+  .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5eead4; flex: 0 0 8px; }
+  .toast.error::before { background: #fecaca; }
+
+  .sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 480px) {
+    body { padding: 0; display: block; background: var(--bg); }
+    .stage { display: block; }
+    .stage-caption { display: none; }
+    .phone { width: 100%; height: 100vh; height: 100dvh; max-height: none; padding: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+    .phone::before, .phone::after, .island, .home-indicator, .statusbar { display: none; }
+    .screen { width: 100%; border-radius: 0; }
+  }
+  /* ---------- Wide desktop: roomy container ---------- */
+  @media (min-width: 1100px) {
+    .stage { flex-direction: row; gap: 40px; }
+  }
+
+</style>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="screen">
+      <div class="island" aria-hidden="true"></div>
+      <div class="statusbar" aria-hidden="true">
+        <span>9:41</span>
+        <span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg>
+          <svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 10.5 1 4a10 10 0 0 1 14 0z" fill="currentColor" opacity=".9"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="21.5" y="3.5" width="1.5" height="4" rx=".7" fill="currentColor"/></svg>
+        </span>
+      </div>
+
+      <!-- Header -->
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
+          </div>
+          <div>
+            <div class="brand-name" data-th="ฟ้า<span>ใส</span>" data-en="Fah<span>sai</span>">ฟ้า<span>ใส</span></div>
+            <div class="brand-sub" data-th="ระบบผู้บริหาร" data-en="Admin Portal">ระบบผู้บริหาร</div>
+          </div>
+        </div>
+        <div class="lang-toggle" role="group" aria-label="ภาษา / Language" data-aria-th="ภาษา" data-aria-en="Language">
+          <button type="button" data-lang="th" aria-pressed="true" aria-label="ภาษาไทย">TH</button>
+          <button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
+
+      </header>
+
+      <main class="content" id="content">
+        <!-- Greeting -->
+        <section class="greet" aria-labelledby="greetName">
+          <div class="avatar" aria-hidden="true" id="greetInitial">บ</div>
+          <div>
+            <div class="hi" id="greetHi" data-th="สวัสดี" data-en="Hello">สวัสดี</div>
+            <h1 id="greetName" data-th="คุณบริหาร ใจดี" data-en="Borihan Jaidee">คุณบริหาร ใจดี</h1>
+            <div class="role" data-th="ผู้จัดการคลินิก · แดชบอร์ดผู้บริหาร" data-en="Clinic Manager · Admin Dashboard">ผู้จัดการคลินิก · แดชบอร์ดผู้บริหาร</div>
+            <div class="date" id="greetDate"></div>
+          </div>
+        </section>
+
+        <!-- Period switcher -->
+        <div class="period" role="group" aria-label="เลือกช่วงเวลา" data-aria-th="เลือกช่วงเวลา" data-aria-en="Choose period">
+          <button type="button" data-period="today" aria-pressed="false" data-th="วันนี้" data-en="Today">วันนี้</button>
+          <button type="button" data-period="week" aria-pressed="true" data-th="สัปดาห์นี้" data-en="This week">สัปดาห์นี้</button>
+          <button type="button" data-period="month" aria-pressed="false" data-th="เดือนนี้" data-en="This month">เดือนนี้</button>
+        </div>
+        <p class="period-range" id="periodRange" aria-live="polite"></p>
+
+        <!-- KPIs -->
+        <section class="kpis" aria-label="ตัวชี้วัดหลัก" data-aria-th="ตัวชี้วัดหลัก" data-aria-en="Key figures">
+          <div class="kpi wide blue">
+            <div class="k-ico" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15v-4M12 15V8M16 15v-6"/></svg></div>
+            <div><b id="kpiRevenue">฿0</b><span class="k-lbl" data-th="รายได้ประมาณการ" data-en="Estimated revenue">รายได้ประมาณการ</span><span class="k-sub" id="kpiRevenueSub"></span></div>
+            <span class="delta" id="kpiRevenueDelta"></span>
+          </div>
+          <div class="kpi">
+            <div class="k-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+            <b id="kpiAppts">0</b><span class="k-lbl" data-th="นัดหมาย" data-en="Appointments">นัดหมาย</span><span class="k-sub" id="kpiApptsSub"></span>
+          </div>
+          <div class="kpi">
+            <div class="k-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.5-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></svg></div>
+            <b id="kpiNew">0</b><span class="k-lbl" data-th="ผู้ป่วยใหม่" data-en="New patients">ผู้ป่วยใหม่</span><span class="k-sub" id="kpiNewSub"></span>
+          </div>
+          <div class="kpi warn">
+            <div class="k-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+            <b id="kpiNoShow">0%</b><span class="k-lbl" data-th="อัตราไม่มาตามนัด/ยกเลิก" data-en="No-show / cancellation rate">อัตราไม่มาตามนัด/ยกเลิก</span><span class="k-sub" id="kpiNoShowSub"></span>
+          </div>
+          <div class="kpi bad">
+            <div class="k-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></div>
+            <b id="kpiOut">฿0</b><span class="k-lbl" data-th="ยอดค้างชำระ" data-en="Outstanding balance">ยอดค้างชำระ</span><span class="k-sub" id="kpiOutSub"></span>
+          </div>
+        </section>
+
+        <!-- Revenue trend -->
+        <section class="block" aria-labelledby="trendTitle">
+          <div class="section-head">
+            <h2 id="trendTitle" data-th="แนวโน้มรายได้" data-en="Revenue trend">แนวโน้มรายได้</h2>
+            <span class="count" id="trendRange"></span>
+          </div>
+          <div class="chart-card">
+            <div class="chart-total"><b id="trendTotal"></b><span id="trendAvg"></span></div>
+            <div id="trendChart"></div>
+            <div class="legend"><span><i style="background:var(--teal)"></i><span data-th="ช่วงที่เลือก" data-en="Selected period">ช่วงที่เลือก</span></span><span id="legendPrev"><i style="background:#c9d8de"></i><span data-th="ช่วงก่อนหน้า" data-en="Previous period">ช่วงก่อนหน้า</span></span></div>
+          </div>
+        </section>
+
+        <!-- Revenue by service -->
+        <section class="block" aria-labelledby="svcTitle">
+          <div class="section-head">
+            <h2 id="svcTitle" data-th="รายได้แยกตามบริการ" data-en="Revenue by service">รายได้แยกตามบริการ</h2>
+            <span class="count" id="svcCount"></span>
+          </div>
+          <div class="panel" id="svcList"></div>
+        </section>
+
+        <!-- Dentists -->
+        <section class="block" aria-labelledby="denTitle">
+          <div class="section-head">
+            <h2 id="denTitle" data-th="ทันตแพทย์: การใช้งานและจำนวนนัด" data-en="Dentists: utilisation &amp; appointments">ทันตแพทย์: การใช้งานและจำนวนนัด</h2>
+            <span class="count" id="denCap"></span>
+          </div>
+          <div class="panel" id="denList"></div>
+        </section>
+
+        <!-- Outstanding invoices -->
+        <section class="block" aria-labelledby="invTitle">
+          <div class="section-head">
+            <h2 id="invTitle" data-th="ใบแจ้งหนี้ค้างชำระ" data-en="Outstanding invoices">ใบแจ้งหนี้ค้างชำระ</h2>
+            <span class="count" id="invCount"></span>
+          </div>
+          <div class="panel">
+            <ul class="inv" id="invList"></ul>
+            <div class="inv-total"><span data-th="ยอดค้างชำระรวม" data-en="Total outstanding">ยอดค้างชำระรวม</span><b id="invTotal"></b></div>
+            <a class="link-btn" href="dental_staff_dashboard.html" data-th="ไปแดชบอร์ดเจ้าหน้าที่" data-en="Open Staff Dashboard">ดูหน้าการชำระเงิน</a>
+          </div>
+        </section>
+
+        <!-- Recent activity -->
+        <section class="block" aria-labelledby="actTitle">
+          <div class="section-head">
+            <h2 id="actTitle" data-th="กิจกรรมล่าสุด" data-en="Recent activity">กิจกรรมล่าสุด</h2>
+          </div>
+          <div class="panel"><ol class="feed" id="feedList"></ol></div>
+        </section>
+
+        <!-- Staff on duty -->
+        <section class="block" aria-labelledby="staffTitle">
+          <div class="section-head">
+            <h2 id="staffTitle" data-th="เจ้าหน้าที่เข้าเวร" data-en="Staff on duty">เจ้าหน้าที่เข้าเวร</h2>
+            <span class="count" id="staffCount"></span>
+          </div>
+          <div class="panel"><ul class="staff" id="staffList"></ul></div>
+        </section>
+
+        <!-- Low stock -->
+        <section class="block" aria-labelledby="stockTitle">
+          <div class="section-head">
+            <h2 id="stockTitle" data-th="แจ้งเตือนวัสดุใกล้หมด" data-en="Low-stock supplies alert">แจ้งเตือนวัสดุใกล้หมด</h2>
+            <span class="count" id="stockCount"></span>
+          </div>
+          <div class="panel">
+            <ul class="stock" id="stockList"></ul>
+            <button type="button" class="reorder" id="reorderBtn" data-th="สั่งซื้อวัสดุเพิ่ม" data-en="Reorder supplies">สั่งซื้อวัสดุเพิ่ม</button>
+          </div>
+        </section>
+
+        <!-- Quick actions -->
+        <section class="block" aria-labelledby="qaTitle">
+          <div class="section-head">
+            <h2 id="qaTitle" data-th="ทางลัด" data-en="Quick actions">ทางลัด</h2>
+          </div>
+          <div class="qa">
+            <button type="button" data-qa="export"><span class="q-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span><span data-th="ส่งออกรายงาน" data-en="Export report">ส่งออกรายงาน</span><small data-th="สรุปตามช่วงที่เลือก" data-en="Summary for selected period">สรุปตามช่วงที่เลือก</small></button>
+            <button type="button" class="blue" data-qa="staff"><span class="q-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.5-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></svg></span><span data-th="เพิ่มเจ้าหน้าที่" data-en="Add staff">เพิ่มเจ้าหน้าที่</span><small data-th="เชิญทีมงานใหม่" data-en="Invite a new team member">เชิญทีมงานใหม่</small></button>
+            <button type="button" data-qa="remind"><span class="q-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span data-th="ส่งเตือนยอดค้างชำระ" data-en="Send payment reminders">ส่งเตือนยอดค้างชำระ</span><small data-th="แจ้งผู้ป่วยที่ค้างชำระ" data-en="Notify patients with unpaid invoices">แจ้งผู้ป่วยที่ค้างชำระ</small></button>
+            <a class="blue" href="dental_staff_dashboard.html"><span class="q-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><span data-th="แดชบอร์ดเจ้าหน้าที่" data-en="Staff Dashboard">แดชบอร์ดเจ้าหน้าที่</span><small data-th="ตารางนัดและการแจ้งเตือน" data-en="Schedule and alerts">ตารางนัดและการแจ้งเตือน</small></a>
+          </div>
+        </section>
+
+        <button type="button" class="fs-reset-link" data-fs="reset" data-th="รีเซ็ตข้อมูลเดโม" data-en="Reset demo data">รีเซ็ตข้อมูลเดโม</button>
+        <div class="fab-spacer" aria-hidden="true"></div>
+      </main>
+
+      <!-- Floating staff action: New appointment -->
+      <a class="fab" id="fabNew" href="#" data-clinic-note="new" data-note-th="การสร้างนัดใหม่ทำในชุด mockup ฝั่งคนไข้ (หน้าจองนัด) นัดที่จองจะแสดงที่นี่" data-note-en="New appointments are made in the patient mockup (Booking Flow); bookings appear here." data-aria-th="สร้างนัดหมายใหม่" data-aria-en="Create a new appointment" aria-label="สร้างนัดหมายใหม่">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-th="นัดใหม่" data-en="New">นัดใหม่</span>
+      </a>
+
+      <nav class="bottom-nav" aria-label="เมนูเจ้าหน้าที่" data-aria-th="เมนูเจ้าหน้าที่" data-aria-en="Staff navigation">
+        <span class="nav-item active" data-nav="dashboard" aria-current="page" aria-label="แดชบอร์ด" data-aria-th="แดชบอร์ด" data-aria-en="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span data-th="แดชบอร์ด" data-en="Dashboard">แดชบอร์ด</span>
+        </span>
+        <a class="nav-item" href="#" data-clinic-note="calendar" data-note-th="ปฏิทินนัดรายสัปดาห์อยู่ในชุด mockup ฝั่งคนไข้ นัดที่คนไข้จองจะแสดงในรายการของหน้านี้" data-note-en="The weekly calendar is in the patient mockup. Bookings made by patients appear in the lists on this page." data-nav="calendar" aria-label="ปฏิทิน" data-aria-th="ปฏิทิน" data-aria-en="Calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span data-th="ปฏิทิน" data-en="Calendar">ปฏิทิน</span>
+        </a>
+        <button type="button" class="nav-item" data-nav="patients" data-fs="patients" aria-label="ผู้ป่วย" data-aria-th="ผู้ป่วย" data-aria-en="Patients">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.5-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.7 5.2"/></svg>
+          <span data-th="ผู้ป่วย" data-en="Patients">ผู้ป่วย</span>
+        </button>
+        <a class="nav-item" href="dental_odontogram_staff.html" data-nav="odontogram" aria-label="แผนผังฟัน" data-aria-th="แผนผังฟัน" data-aria-en="Odontogram">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
+          <span data-th="แผนผังฟัน" data-en="Odontogram">แผนผังฟัน</span>
+        </a>
+        <button type="button" class="nav-item" data-nav="settings" data-fs="settings" aria-label="ตั้งค่า" data-aria-th="ตั้งค่า" data-aria-en="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          <span data-th="ตั้งค่า" data-en="Settings">ตั้งค่า</span>
+        </button>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="home-indicator" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="stage-caption">ฟ้าใส / Fahsai · Admin Dashboard Prototype</div>
+</div>
+
+<script>
+/* ==== FS · shared demo helper (identical copy in every Fahsai page) · v1 ====
+   - FS.store.get/set/merge/del  -> localStorage, keys are prefixed with "smilewell-"
+   - bookings (smilewell-bookings), status overrides for sample appointments (smilewell-appt-overrides),
+     payment (smilewell-payment), settings (smilewell-settings)
+   - bottom sheets / modals, contact sheets (LINE, directions), patient list, settings, terms,
+     balance reminder preview, CSV download, reset demo data
+   - one capture-phase click listener on [data-fs="..."] (event delegation); long-press the logo = reset */
+(function () {
+  "use strict";
+  if (window.FS) return;
+  var PFX = "smilewell-";
+  function lang() { try { return localStorage.getItem(PFX + "lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function L(o) { if (o == null) return ""; if (typeof o !== "object") return String(o); var l = lang(); return o[l] != null ? o[l] : (o.th != null ? o.th : ""); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var store = {
+    get: function (k, def) { try { var v = localStorage.getItem(PFX + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
+    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    merge: function (k, obj) { var c = store.get(k, {}); if (!c || typeof c !== "object" || Array.isArray(c)) c = {}; Object.keys(obj).forEach(function (x) { c[x] = obj[x]; }); store.set(k, c); return c; },
+    del: function (k) { try { localStorage.removeItem(PFX + k); } catch (e) {} }
+  };
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function dkey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDate(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  var MON = { th: ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."], en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] };
+  var DOW = { th: ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."], en: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] };
+  function fmtDate(d) { var l = lang(); return DOW[l][d.getDay()] + " " + d.getDate() + " " + MON[l][d.getMonth()] + " " + (l === "th" ? d.getFullYear() + 543 : d.getFullYear()); }
+
+  /* ---------- appointments ---------- */
+  function seedKey(d, time, proc) { return dkey(d) + "T" + time + "|" + proc; }
+  function bookings() { var b = store.get("bookings", []); return Array.isArray(b) ? b : []; }
+  function addBooking(b) { var l = bookings(); l.push(b); store.set("bookings", l); return b; }
+  function updateBooking(ref, patch) { var l = bookings(); l.forEach(function (b) { if (b.ref === ref) Object.keys(patch).forEach(function (k) { b[k] = patch[k]; }); }); store.set("bookings", l); }
+  function setOv(k, patch) { var m = store.get("appt-overrides", {}); var o = m[k] || {}; Object.keys(patch).forEach(function (x) { o[x] = patch[x]; }); m[k] = o; store.set("appt-overrides", m); }
+  function applyOv(a) {
+    var k = seedKey(a.date, a.time, a.proc); a.seed = k;
+    var o = store.get("appt-overrides", {})[k];
+    if (o) { if (o.date) a.date = parseDate(o.date); if (o.time) a.time = o.time; if (o.status) a.status = o.status; if (o.arrived) a.arrived = true; }
+    return a;
+  }
+  function patchAppt(a, patch) { if (a.bookingRef) updateBooking(a.bookingRef, patch); else if (a.seed) setOv(a.seed, patch); }
+  function bookingToAppt(b) {
+    return { id: "b-" + b.ref, bookingRef: b.ref, ref: b.ref, date: parseDate(b.date), time: b.time, proc: b.proc, dentist: b.dentist,
+             status: b.status || "pending", room: b.room || 1, arrived: !!b.arrived, teeth: b.teeth || [], symptom: b.symptom || null, isNew: true };
+  }
+  /* ---------- payment ---------- */
+  function paid() { var p = store.get("payment", null); return !!(p && p.paid); }
+  function balance() { return paid() ? 0 : 9000; }
+  function baht(n) { return "฿" + Number(n).toLocaleString("en-US"); }
+
+  /* ---------- toast ---------- */
+  var tt = null;
+  function toast(msg, isError) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = typeof msg === "object" ? L(msg) : msg;
+    el.classList.toggle("error", !!isError);
+    el.classList.add("show");
+    clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- sheets / modals ---------- */
+  var CSS = ".fs-back{position:absolute;inset:0;z-index:60;background:rgba(11,20,24,.45);display:flex;align-items:flex-end;justify-content:center;animation:fsFade .18s ease}" +
+    ".fs-back.modal{align-items:center;padding:16px}" +
+    ".fs-panel{width:100%;max-height:88%;overflow:auto;background:var(--card,#fff);color:var(--text,#12303a);border-radius:24px 24px 0 0;padding:16px 18px 26px;box-shadow:0 -10px 30px rgba(0,0,0,.2);font-family:var(--font-body,'Sarabun',sans-serif);animation:fsUp .22s ease;text-align:left}" +
+    ".fs-back.modal .fs-panel{border-radius:20px;padding-bottom:18px}" +
+    ".fs-handle{width:44px;height:5px;border-radius:3px;background:var(--line,#dde8ec);margin:0 auto 10px}" +
+    ".fs-panel h2{font-family:var(--font-head,'Prompt',sans-serif);font-size:18px;margin:0 0 2px;text-align:center}" +
+    ".fs-sub{color:var(--muted,#6b7f88);font-size:13.5px;text-align:center;margin:0 0 12px}" +
+    ".fs-body{font-size:14.5px;line-height:1.5}.fs-body p{margin:6px 0}" +
+    ".fs-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line,#dde8ec);font-size:14px}.fs-row:last-child{border-bottom:0}.fs-row span{color:var(--muted,#6b7f88)}.fs-row b{text-align:right;font-weight:600}" +
+    ".fs-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.fs-actions.one{grid-template-columns:1fr}" +
+    ".fs-btn{display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line,#dde8ec);background:var(--bg,#f4f8f9);color:var(--text,#12303a);border-radius:14px;padding:12px 10px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;min-height:46px}" +
+    ".fs-btn.primary{background:linear-gradient(120deg,var(--teal,#0ea5a4),var(--blue,#2563eb));color:#fff;border-color:transparent}" +
+    ".fs-btn.line{background:#06c755;border-color:#06c755;color:#fff}.fs-btn.danger{background:var(--danger,#dc4c4c);border-color:var(--danger,#dc4c4c);color:#fff}" +
+    ".fs-btn.sm{min-height:36px;padding:6px 12px;font-size:13.5px;border-radius:11px}" +
+    ".fs-btn:disabled{opacity:.55;cursor:not-allowed}" +
+    ".fs-panel :focus-visible,.fs-reset-link:focus-visible{outline:3px solid var(--blue,#2563eb);outline-offset:2px}" +
+    ".fs-copy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--teal-light,#e6f7f7);border-radius:14px;padding:10px 12px;margin:8px 0}.fs-copy b{font-family:var(--font-head,'Prompt',sans-serif);font-size:15px;overflow-wrap:anywhere}.fs-copy small{display:block;color:var(--muted,#6b7f88);font-size:12px}" +
+    ".fs-map{position:relative;height:140px;border-radius:14px;overflow:hidden;margin:8px 0;background:#e8f1f3;background-image:linear-gradient(90deg,rgba(255,255,255,.9) 0 10px,transparent 10px),linear-gradient(0deg,rgba(255,255,255,.9) 0 10px,transparent 10px),linear-gradient(35deg,transparent 46%,#cfe3e8 46% 54%,transparent 54%);background-size:84px 100%,100% 62px,100% 100%;background-position:30px 0,0 38px,0 0}" +
+    ".fs-map .pin{position:absolute;left:50%;top:44%;transform:translate(-50%,-100%);width:34px;height:34px;border-radius:50% 50% 50% 0;rotate:-45deg;background:linear-gradient(135deg,var(--teal,#0ea5a4),var(--blue,#2563eb));box-shadow:0 6px 14px rgba(37,99,235,.35)}.fs-map .pin::after{content:'';position:absolute;inset:10px;border-radius:50%;background:#fff}" +
+    ".fs-map .lbl{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}" +
+    ".fs-qr{width:116px;height:116px;margin:6px auto;border-radius:12px;background:#fff;border:1px solid var(--line,#dde8ec);display:grid;grid-template-columns:repeat(9,1fr);padding:8px;gap:2px}.fs-qr i{background:#12303a;border-radius:1px}.fs-qr i.o{background:transparent}" +
+    ".fs-field{display:block;margin:10px 0}.fs-field>span{display:block;font-size:13px;color:var(--muted,#6b7f88);margin-bottom:4px;font-weight:600}" +
+    ".fs-field input,.fs-field select,.fs-field textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#dde8ec);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:#fff;color:inherit}" +
+    ".fs-field input[aria-invalid=true]{border-color:var(--danger,#dc4c4c)}.fs-err{color:var(--danger,#dc4c4c);font-size:12.5px;margin-top:3px}" +
+    ".fs-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line,#dde8ec)}.fs-sw:last-of-type{border-bottom:0}.fs-sw b{display:block;font-size:14.5px}.fs-sw small{display:block;color:var(--muted,#6b7f88);font-size:12.5px}" +
+    ".fs-switch{appearance:none;-webkit-appearance:none;margin:0;width:48px;height:28px;border-radius:999px;background:#c9d6db;position:relative;cursor:pointer;flex:0 0 auto;transition:background .2s}.fs-switch::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.fs-switch:checked{background:var(--teal,#0ea5a4)}.fs-switch:checked::after{transform:translateX(20px)}" +
+    ".fs-list{list-style:none;margin:8px 0 0;padding:0}.fs-list li+li{margin-top:8px}" +
+    ".fs-item{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--line,#dde8ec);background:var(--card,#fff);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit}.fs-item:hover{border-color:var(--teal,#0ea5a4)}" +
+    ".fs-av{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--teal-light,#e6f7f7);color:var(--teal-dark,#0b7f7e);font-family:var(--font-head,'Prompt',sans-serif);font-weight:700}" +
+    ".fs-item b{display:block;font-size:14.5px}.fs-item small{display:block;color:var(--muted,#6b7f88);font-size:12.5px}.fs-item .go{margin-left:auto;color:var(--teal-dark,#0b7f7e);font-size:12.5px;font-weight:600;white-space:nowrap}" +
+    ".fs-empty{text-align:center;color:var(--muted,#6b7f88);padding:16px 0}" +
+    ".fs-terms{margin:0;padding-left:20px;font-size:14px}.fs-terms li{margin:6px 0}" +
+    ".fs-msg{background:var(--bg,#f4f8f9);border:1px solid var(--line,#dde8ec);border-radius:14px;padding:12px;font-size:14px;white-space:pre-line}" +
+    ".fs-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg,#f4f8f9);border-radius:12px;padding:4px;margin-top:6px}.fs-seg button{border:0;border-radius:9px;padding:8px;background:transparent;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;cursor:pointer;color:var(--muted,#6b7f88)}.fs-seg button[aria-pressed=true]{background:var(--teal,#0ea5a4);color:#fff}" +
+    "#toast{z-index:70}" +
+    ".fs-reset-link{display:block;margin:16px auto 4px;background:none;border:0;color:var(--muted,#6b7f88);font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit}" +
+    "@keyframes fsUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}@keyframes fsFade{from{opacity:0}to{opacity:1}}" +
+    "@media (prefers-reduced-motion: reduce){.fs-back,.fs-panel{animation:none}}";
+  function ensureCss() {
+    if (document.getElementById("fs-css")) return;
+    var s = document.createElement("style"); s.id = "fs-css"; s.textContent = CSS; document.head.appendChild(s);
+  }
+  var openCount = 0;
+  function open(o) {
+    ensureCss();
+    var host = document.querySelector(".screen") || document.body;
+    var opener = document.activeElement;
+    var back = document.createElement("div");
+    back.className = "fs-back" + (o.modal ? " modal" : "");
+    var tid = "fs-t" + (++openCount);
+    var acts = (o.actions || []).map(function (a) {
+      if (a.href) return '<a class="fs-btn ' + (a.cls || "") + '" data-fs-act="' + a.id + '" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : "") + ">" + esc(L(a.label)) + "</a>";
+      return '<button type="button" class="fs-btn ' + (a.cls || "") + '" data-fs-act="' + a.id + '">' + esc(L(a.label)) + "</button>";
+    }).join("");
+    back.innerHTML = '<div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="' + tid + '">' +
+      (o.modal ? "" : '<div class="fs-handle" aria-hidden="true"></div>') +
+      '<h2 id="' + tid + '">' + esc(L(o.title)) + "</h2>" + (o.sub ? '<p class="fs-sub">' + esc(L(o.sub)) + "</p>" : "") +
+      '<div class="fs-body">' + (o.html || "") + "</div>" +
+      (acts ? '<div class="fs-actions' + ((o.actions || []).length === 1 ? " one" : "") + '">' + acts + "</div>" : "") + "</div>";
+    host.appendChild(back);
+    var panel = back.firstChild;
+    var api = { el: panel, back: back, close: close, q: function (s) { return panel.querySelector(s); } };
+    function close() {
+      if (!back.parentNode) return;
+      back.parentNode.removeChild(back);
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
+      if (o.onClose) o.onClose();
+    }
+    function focusables() { return Array.prototype.filter.call(panel.querySelectorAll("a[href],button,input,select,textarea,[tabindex='0']"), function (el) { return !el.disabled && el.offsetParent !== null; }); }
+    function onKey(ev) {
+      if (!back.parentNode) return;
+      if (ev.key === "Escape") { ev.stopPropagation(); close(); }
+      else if (ev.key === "Tab") {
+        var f = focusables(); if (!f.length) return;
+        var i = f.indexOf(document.activeElement);
+        ev.preventDefault();
+        f[(i + (ev.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      }
+    }
+    document.addEventListener("keydown", onKey, true);
+    back.addEventListener("click", function (ev) {
+      if (ev.target === back) { close(); return; }
+      var b = ev.target.closest("[data-fs-act]");
+      if (!b || b.disabled) return;
+      var id = b.getAttribute("data-fs-act");
+      if (id === "close") { close(); return; }
+      if (o.onAction) { var keep = o.onAction(id, api, b, ev); if (keep === true) return; }
+      if (b.tagName !== "A") close(); else setTimeout(close, 0);
+    });
+    if (o.onOpen) o.onOpen(api);
+    var first = panel.querySelector(o.focus || "input,select,[data-fs-act]");
+    if (first) first.focus({ preventScroll: true });
+    return api;
+  }
+
+  function copy(text) {
+    function done() { toast({ th: "คัดลอกแล้ว: " + text, en: "Copied: " + text }); }
+    try {
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  }
+  function download(name, text, mime) {
+    var blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a"); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function dial(phone, who) {
+    var num = String(phone).replace(/x/gi, "0").replace(/[^\d+]/g, "");
+    if (num.charAt(0) === "0") num = "+66" + num.slice(1);
+    var a = document.createElement("a"); a.href = "tel:" + num; a.style.display = "none";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    toast({ th: "กำลังโทรหา " + (who || "") + " " + phone, en: "Calling " + (who || "") + " " + phone });
+  }
+
+  /* ---------- clinic info ---------- */
+  var CLINIC = {
+    name: { th: "คลินิกทันตกรรมฟ้าใส", en: "Fahsai Dental Clinic" },
+    phone: "02-123-4567", tel: "+6621234567", line: "@smilewell",
+    addr: { th: "123 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110", en: "123 Sukhumvit Road, Khlong Toei, Bangkok 10110" },
+    hours: { th: "จันทร์–เสาร์ 09:00–19:00 น. · ปิดวันอาทิตย์", en: "Mon–Sat 09:00–19:00 · Closed on Sundays" },
+    maps: "https://www.google.com/maps/search/?api=1&query=Fahsai+Dental+Clinic+Sukhumvit+Bangkok"
+  };
+  function qr() {
+    var h = "", seed = 7;
+    for (var i = 0; i < 81; i++) {
+      var r = Math.floor(i / 9), c = i % 9;
+      var finder = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+      var on = finder ? !(r % 8 === 1 || c % 8 === 1) || (r === 1 && c === 1) || (r === 1 && c === 7) || (r === 7 && c === 1) : ((seed = (seed * 37 + 11) % 101) % 3 !== 0);
+      h += "<i" + (on ? "" : ' class="o"') + "></i>";
+    }
+    return '<div class="fs-qr" role="img" aria-label="QR LINE ' + CLINIC.line + '">' + h + "</div>";
+  }
+  function contact(kind) {
+    if (kind === "line") {
+      open({
+        title: { th: "ติดต่อผ่าน LINE", en: "Contact via LINE" },
+        sub: { th: "แอดไลน์คลินิกเพื่อสอบถามหรือเลื่อนนัด", en: "Add the clinic on LINE to ask or reschedule" },
+        html: qr() + '<div class="fs-copy"><div><small>LINE Official Account</small><b>' + CLINIC.line + '</b></div><button type="button" class="fs-btn sm" data-fs-act="copy">' + esc(L({ th: "คัดลอก", en: "Copy" })) + "</button></div>",
+        actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "open", cls: "line", label: { th: "เปิด LINE", en: "Open LINE" }, href: "https://line.me/R/ti/p/" + CLINIC.line, blank: true }],
+        onAction: function (id) { if (id === "copy") { copy(CLINIC.line); return true; } if (id === "open") toast({ th: "กำลังเปิด LINE " + CLINIC.line, en: "Opening LINE " + CLINIC.line }); }
+      });
+    } else if (kind === "dir") {
+      open({
+        title: { th: "เส้นทางไปคลินิก", en: "Directions to the clinic" },
+        sub: CLINIC.name,
+        html: '<div class="fs-map" role="img" aria-label="' + esc(L({ th: "แผนที่ตัวอย่าง", en: "Map placeholder" })) + '"><span class="pin" aria-hidden="true"></span><span class="lbl">' + esc(L(CLINIC.name)) + "</span></div>" +
+          '<div class="fs-copy"><div><small>' + esc(L({ th: "ที่อยู่", en: "Address" })) + "</small><b>" + esc(L(CLINIC.addr)) + '</b></div><button type="button" class="fs-btn sm" data-fs-act="copy">' + esc(L({ th: "คัดลอก", en: "Copy" })) + "</button></div>" +
+          '<div class="fs-row"><span>' + esc(L({ th: "เวลาทำการ", en: "Opening hours" })) + "</span><b>" + esc(L(CLINIC.hours)) + "</b></div>" +
+          '<div class="fs-row"><span>' + esc(L({ th: "การเดินทาง", en: "Getting there" })) + "</span><b>" + esc(L({ th: "BTS อโศก ทางออก 2 เดิน 5 นาที · มีที่จอดรถ", en: "BTS Asok exit 2, 5-min walk · Parking available" })) + "</b></div>",
+        actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "maps", cls: "primary", label: { th: "เปิด Google Maps", en: "Open Google Maps" }, href: CLINIC.maps, blank: true }],
+        onAction: function (id) { if (id === "copy") { copy(L(CLINIC.addr)); return true; } }
+      });
+    }
+  }
+
+  /* ---------- patients (staff) ---------- */
+  var PATIENTS = [
+    { hn: "HN-2569-0001", th: "สมชาย มหาธาดา", en: "Somchai Mahathada", phone: "08x-xxx-0001" },
+    { hn: "HN-2569-0002", th: "สุดา แก้วมณี", en: "Suda Kaewmanee", phone: "08x-xxx-0002" },
+    { hn: "HN-2569-0003", th: "อนุชา ทองดี", en: "Anucha Thongdee", phone: "08x-xxx-0003" },
+    { hn: "HN-2569-0004", th: "พิมพ์ชนก ศรีสุข", en: "Pimchanok Srisuk", phone: "08x-xxx-0004" },
+    { hn: "HN-2569-0005", th: "กิตติพงษ์ วงศ์ใหญ่", en: "Kittipong Wongyai", phone: "08x-xxx-0005" },
+    { hn: "HN-2569-0006", th: "นภัสสร จันทร์เพ็ญ", en: "Napatsorn Janpen", phone: "08x-xxx-0006" },
+    { hn: "HN-2569-0007", th: "ธนภัทร บุญมี", en: "Thanaphat Boonmee", phone: "08x-xxx-0007" },
+    { hn: "HN-2569-0008", th: "วราภรณ์ อินทร์แก้ว", en: "Waraporn Inkaew", phone: "08x-xxx-0008" }
+  ];
+  function patients() {
+    function list(q) {
+      q = (q || "").trim().toLowerCase(); var qn = q.replace(/[\s-]/g, "");
+      var rows = PATIENTS.filter(function (p) { return !q || p.th.toLowerCase().indexOf(q) >= 0 || p.en.toLowerCase().indexOf(q) >= 0 || p.hn.toLowerCase().replace(/-/g, "").indexOf(qn) >= 0; });
+      if (!rows.length) return '<li class="fs-empty">' + esc(L({ th: "ไม่พบผู้ป่วย", en: "No patients found" })) + "</li>";
+      return rows.map(function (p) {
+        var nb = p.hn === "HN-2569-0001" ? bookings().length : 0;
+        return '<li><button type="button" class="fs-item" data-fs-act="pick" data-hn="' + p.hn + '"><span class="fs-av" aria-hidden="true">' + esc(L(p).charAt(0)) + "</span>" +
+          "<span><b>" + esc(L(p)) + "</b><small>" + p.hn + " · " + esc(p.phone) + (nb ? " · " + esc(L({ th: "จองใหม่ " + nb + " นัด", en: nb + " new booking(s)" })) : "") + "</small></span>" +
+          '<span class="go">' + esc(L({ th: "แผนผังฟัน ›", en: "Chart ›" })) + "</span></button></li>";
+      }).join("");
+    }
+    open({
+      title: { th: "ผู้ป่วย", en: "Patients" },
+      sub: { th: "ค้นหาแล้วแตะเพื่อเปิดแผนผังฟันของผู้ป่วย", en: "Search, then tap to open the patient's tooth chart" },
+      html: '<label class="fs-field"><span>' + esc(L({ th: "ค้นหาชื่อหรือเลข HN", en: "Search name or HN" })) + '</span><input type="search" id="fsPatQ" autocomplete="off" placeholder="' + esc(L({ th: "เช่น สมชาย หรือ 0003", en: "e.g. Somchai or 0003" })) + '"></label>' +
+        '<ul class="fs-list" id="fsPatList" aria-live="polite">' + list("") + "</ul>",
+      actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }],
+      onOpen: function (api) { api.q("#fsPatQ").addEventListener("input", function () { api.q("#fsPatList").innerHTML = list(this.value); }); },
+      onAction: function (id, api, b) { if (id === "pick") { location.href = "dental_odontogram_staff.html?hn=" + encodeURIComponent(b.getAttribute("data-hn")); } }
+    });
+  }
+
+  /* ---------- settings (staff) ---------- */
+  var SETTINGS = [
+    { id: "newBooking", on: true, th: "แจ้งเตือนเมื่อมีการจองใหม่", en: "Alert on new bookings", dth: "แสดงการแจ้งเตือนเมื่อผู้ป่วยจองผ่านแอป", den: "Show an alert when a patient books in the app" },
+    { id: "sound", on: false, th: "เสียงแจ้งเตือน", en: "Notification sound", dth: "เล่นเสียงเมื่อมีการแจ้งเตือน", den: "Play a sound for alerts" },
+    { id: "autoSms", on: true, th: "ส่ง SMS เตือนนัดอัตโนมัติ", en: "Automatic SMS reminders", dth: "ส่งก่อนถึงวันนัด 1 วัน", den: "Sent 1 day before the appointment" },
+    { id: "autoConfirm", on: false, th: "ยืนยันนัดตรวจสุขภาพอัตโนมัติ", en: "Auto-confirm check-ups", dth: "นัดตรวจสุขภาพไม่ต้องรอเจ้าหน้าที่ยืนยัน", den: "Check-up bookings skip staff confirmation" }
+  ];
+  function settingsVal() { var s = store.get("settings", {}); var o = {}; SETTINGS.forEach(function (x) { o[x.id] = s[x.id] === undefined ? x.on : !!s[x.id]; }); return o; }
+  function settings() {
+    var v = settingsVal(), l = lang();
+    var html = SETTINGS.map(function (x) {
+      return '<div class="fs-sw"><label for="fsSet-' + x.id + '"><b>' + esc(x[l]) + "</b><small>" + esc(l === "th" ? x.dth : x.den) + '</small></label><input type="checkbox" role="switch" class="fs-switch" id="fsSet-' + x.id + '" data-set="' + x.id + '"' + (v[x.id] ? " checked" : "") + "></div>";
+    }).join("") +
+      '<div class="fs-field" style="margin-top:12px"><span>' + esc(L({ th: "ภาษา", en: "Language" })) + '</span><div class="fs-seg" role="group"><button type="button" data-fs-act="lang-th" aria-pressed="' + (l === "th") + '">ไทย</button><button type="button" data-fs-act="lang-en" aria-pressed="' + (l === "en") + '">English</button></div></div>' +
+      '<button type="button" class="fs-reset-link" data-fs-act="reset">' + esc(L({ th: "รีเซ็ตข้อมูลเดโม", en: "Reset demo data" })) + "</button>";
+    open({
+      title: { th: "ตั้งค่า", en: "Settings" }, sub: { th: "บันทึกไว้ในเครื่องนี้", en: "Saved on this device" }, html: html,
+      actions: [{ id: "close", label: { th: "เสร็จสิ้น", en: "Done" }, cls: "primary" }],
+      onOpen: function (api) {
+        api.el.addEventListener("change", function (ev) {
+          var c = ev.target.closest("[data-set]"); if (!c) return;
+          var o = {}; o[c.getAttribute("data-set")] = c.checked; store.merge("settings", o);
+          var x = SETTINGS.filter(function (s) { return s.id === c.getAttribute("data-set"); })[0];
+          toast({ th: x.th + ": " + (c.checked ? "เปิด" : "ปิด"), en: x.en + ": " + (c.checked ? "on" : "off") });
+        });
+      },
+      onAction: function (id, api) {
+        if (id === "lang-th" || id === "lang-en") {
+          var b = document.querySelector('.lang-toggle button[data-lang="' + id.slice(5) + '"]');
+          api.close(); if (b) b.click(); settings(); return true;
+        }
+        if (id === "reset") { api.close(); reset(); return true; }
+      }
+    });
+  }
+
+  /* ---------- booking terms ---------- */
+  function terms() {
+    open({
+      modal: true,
+      title: { th: "ข้อกำหนดและเงื่อนไขการนัดหมาย", en: "Booking Terms & Conditions" },
+      html: '<ol class="fs-terms">' + [
+        { th: "กรุณามาถึงก่อนเวลานัด 10–15 นาที เพื่อลงทะเบียน", en: "Please arrive 10–15 minutes early to check in." },
+        { th: "หากต้องการเลื่อนหรือยกเลิก แจ้งล่วงหน้าอย่างน้อย 24 ชั่วโมง ผ่านแอป โทร 02-123-4567 หรือ LINE", en: "Reschedule or cancel at least 24 hours ahead in the app, by phone (02-123-4567) or LINE." },
+        { th: "นัดจะมีสถานะ \"รอยืนยัน\" จนกว่าเจ้าหน้าที่จะยืนยัน และคลินิกจะส่ง SMS แจ้ง", en: "Bookings stay \"Pending\" until staff confirm them; the clinic will send an SMS." },
+        { th: "ราคาที่แสดงเป็นราคาเริ่มต้น ค่าใช้จ่ายจริงขึ้นกับการตรวจของทันตแพทย์", en: "Prices shown are starting prices; the final cost depends on the dentist's examination." },
+        { th: "ข้อมูลส่วนตัวใช้เพื่อการนัดหมายและการรักษาเท่านั้น ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล", en: "Personal data is used only for appointments and treatment, in line with Thailand's PDPA." }
+      ].map(function (x) { return "<li>" + esc(L(x)) + "</li>"; }).join("") + "</ol>",
+      actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "accept", cls: "primary", label: { th: "ยอมรับ", en: "Accept" } }],
+      onAction: function (id) {
+        if (id === "accept") {
+          var c = document.getElementById("terms");
+          if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+          toast({ th: "ยอมรับข้อกำหนดแล้ว", en: "Terms accepted" });
+        }
+      }
+    });
+  }
+
+  /* ---------- balance reminder (staff/admin) ---------- */
+  function remind(onSent) {
+    if (!balance()) { toast({ th: "ไม่มียอดค้างชำระแล้ว ผู้ป่วยชำระครบ", en: "Nothing outstanding: the patient has paid in full" }); return; }
+    var channel = "line";
+    function msg() {
+      return L({ th: "เรียน คุณสมชาย มหาธาดา (HN-2569-0001)\nคลินิกทันตกรรมฟ้าใสขอแจ้งยอดค้างชำระ ฿9,000\n• INV-2026-0015 ฿4,500\n• INV-2026-0014 ฿4,500\nกำหนดชำระ 31 ธ.ค. 2569 ชำระได้ในแอปเมนู \"ประวัติ\"",
+                 en: "Dear Somchai Mahathada (HN-2569-0001),\nFahsai Dental Clinic would like to remind you of an outstanding balance of ฿9,000:\n• INV-2026-0015 ฿4,500\n• INV-2026-0014 ฿4,500\nDue 31 Dec 2026. You can pay in the app under \"Records\"." });
+    }
+    open({
+      modal: true,
+      title: { th: "ส่งแจ้งเตือนยอดค้างชำระ", en: "Send balance reminder" },
+      sub: { th: "ตรวจสอบข้อความก่อนส่ง", en: "Review the message before sending" },
+      html: '<div class="fs-field"><span>' + esc(L({ th: "ช่องทาง", en: "Channel" })) + '</span><div class="fs-seg" role="group"><button type="button" data-fs-act="ch-line" aria-pressed="true">LINE</button><button type="button" data-fs-act="ch-sms" aria-pressed="false">SMS</button></div></div>' +
+        '<div class="fs-field"><span>' + esc(L({ th: "ตัวอย่างข้อความ", en: "Message preview" })) + '</span><div class="fs-msg" id="fsMsg">' + esc(msg()) + "</div></div>",
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "send", cls: "primary", label: { th: "ยืนยันส่ง", en: "Confirm & send" } }],
+      onAction: function (id, api, b) {
+        if (id === "ch-line" || id === "ch-sms") {
+          channel = id.slice(3);
+          api.el.querySelectorAll("[data-fs-act^=ch-]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+          return true;
+        }
+        if (id === "send") {
+          var log = store.get("reminders", []); log.push({ at: new Date().toISOString(), channel: channel, amount: 9000 }); store.set("reminders", log);
+          toast({ th: "ส่งแจ้งเตือน ฿9,000 ทาง " + channel.toUpperCase() + " ถึงคุณสมชายแล้ว", en: "฿9,000 reminder sent to Somchai via " + channel.toUpperCase() });
+          if (onSent) onSent(channel);
+        }
+      }
+    });
+  }
+
+  /* ---------- reset demo data ---------- */
+  function reset() {
+    open({
+      modal: true,
+      title: { th: "รีเซ็ตข้อมูลเดโม?", en: "Reset demo data?" },
+      sub: { th: "ล้างการจอง การชำระเงิน แผนผังฟัน การตั้งค่า และข้อมูลที่บันทึกไว้ทั้งหมด (smilewell-*) เพื่อเริ่มเดโมใหม่", en: "Clears bookings, payments, charts, settings and all saved data (smilewell-*) so the demo can be rerun." },
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "go", cls: "danger", label: { th: "รีเซ็ต", en: "Reset" } }],
+      onAction: function (id) {
+        if (id !== "go") return;
+        var ks = [];
+        try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PFX) === 0) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+        toast({ th: "รีเซ็ตข้อมูลเดโมแล้ว", en: "Demo data reset" });
+        setTimeout(function () { location.href = location.pathname; }, 700);
+      }
+    });
+  }
+
+  /* ---------- delegation ---------- */
+  var swallowClick = 0;
+  document.addEventListener("click", function (ev) {
+    if (swallowClick && Date.now() - swallowClick < 700) { ev.preventDefault(); ev.stopImmediatePropagation(); swallowClick = 0; return; }
+    var el = ev.target.closest ? ev.target.closest("[data-fs]") : null;
+    if (!el) return;
+    var k = el.getAttribute("data-fs");
+    if (k === "call") {           // keep the native tel: link, skip the old toast handler
+      ev.stopImmediatePropagation();
+      toast({ th: "กำลังโทรหาคลินิก " + CLINIC.phone, en: "Calling the clinic " + CLINIC.phone });
+      return;
+    }
+    var fn = { line: function () { contact("line"); }, dir: function () { contact("dir"); }, patients: patients, settings: settings, terms: terms, reset: reset }[k];
+    if (!fn) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    fn();
+  }, true);
+  var lpTimer = null;
+  document.addEventListener("pointerdown", function (ev) {
+    var logo = ev.target.closest ? ev.target.closest(".brand-logo") : null;
+    if (!logo) return;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () { swallowClick = Date.now(); reset(); }, 1200);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(lpTimer); }, true); });
+  window.addEventListener("storage", function (ev) { if (ev.key && ev.key.indexOf(PFX) === 0 && ev.key !== PFX + "lang" && window.FS.onSync) window.FS.onSync(ev.key); });
+
+  ensureCss();
+  window.FS = {
+    store: store, lang: lang, L: L, esc: esc, pad: pad, dkey: dkey, parseDate: parseDate, fmtDate: fmtDate, baht: baht,
+    seedKey: seedKey, bookings: bookings, addBooking: addBooking, updateBooking: updateBooking, setOv: setOv, applyOv: applyOv,
+    patchAppt: patchAppt, bookingToAppt: bookingToAppt, paid: paid, balance: balance,
+    toast: toast, open: open, copy: copy, download: download, dial: dial, contact: contact, patients: patients,
+    settings: settings, settingsVal: settingsVal, terms: terms, remind: remind, reset: reset, PATIENTS: PATIENTS, CLINIC: CLINIC, onSync: null
+  };
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+
+  /* ===================== i18n (same pattern as the other SmileWell pages) ===================== */
+  var LANG_KEY = "smilewell-lang";
+  var lang = "th";
+  try { var saved = localStorage.getItem(LANG_KEY); if (saved === "en" || saved === "th") lang = saved; } catch (e) {}
+
+  var T = {
+    timeSuffix:   { th: " น.", en: "" },
+    rangeToday:   { th: "วันนี้ · {d}", en: "Today · {d}" },
+    rangeWeek:    { th: "สัปดาห์นี้ · {r}", en: "This week · {r}" },
+    rangeMonth:   { th: "เดือนนี้ · {m}", en: "This month · {m}" },
+    vsPrev:       { th: "เทียบกับ{p}", en: "vs {p}" },
+    prevToday:    { th: "เมื่อวาน", en: "yesterday" },
+    prevWeek:     { th: "สัปดาห์ก่อน", en: "last week" },
+    prevMonth:    { th: "เดือนก่อน", en: "last month" },
+    noPrev:       { th: "ไม่มีข้อมูลช่วงก่อน", en: "no earlier data" },
+    collected:    { th: "เก็บเงินแล้ว {a} · คาดการณ์ {b}", en: "Collected {a} · projected {b}" },
+    apptSub:      { th: "เสร็จแล้ว {n} · รอยืนยัน {p}", en: "{n} done · {p} pending" },
+    newSub:       { th: "ลงทะเบียนผู้ป่วยใหม่", en: "Newly registered" },
+    nsSub:        { th: "ยกเลิก {c} · ไม่มา {n} จาก {t} นัด", en: "{c} cancelled · {n} no-show of {t}" },
+    outSub:       { th: "{n} ใบ · {p} ราย", en: "{n} invoices · {p} patient" },
+    avg:          { th: "เฉลี่ย {a}", en: "Avg {a}" },
+    svcCount:     { th: "{n} บริการ", en: "{n} services" },
+    svcN:         { th: "{n} นัด", en: "{n} appts" },
+    noData:       { th: "ไม่มีนัดหมายในช่วงนี้", en: "No appointments in this period" },
+    capDay:       { th: "{n} ช่วงนัด/วัน", en: "Capacity {n}/day" },
+    capWeek:      { th: "{n} ช่วงนัด/สัปดาห์", en: "Capacity {n}/week" },
+    capMonth:     { th: "{n} ช่วงนัด/เดือน", en: "Capacity {n}/month" },
+    util:         { th: "ใช้งาน {n} จาก {c} ช่วงนัด", en: "{n} of {c} slots booked" },
+    denRev:       { th: "รายได้ {a}", en: "Revenue {a}" },
+    specialty:    { paweena: { th: "ทันตกรรมทั่วไป", en: "General dentistry" }, thanakorn: { th: "รักษารากฟัน", en: "Root canal" }, nicha: { th: "ฟอกสีฟัน", en: "Whitening" } },
+    invCount:     { th: "{n} ใบ", en: "{n} invoices" },
+    pendingB:     { th: "ค้างชำระ", en: "Pending" },
+    dueDays:      { th: "ค้างมา {n} วัน", en: "{n} days outstanding" },
+    onduty:       { th: "เข้าเวร", en: "On duty" },
+    offduty:      { th: "หยุด (คลินิกปิดวันอาทิตย์)", en: "Off (closed Sundays)" },
+    staffCount:   { th: "เข้าเวร {n} คน", en: "{n} on duty" },
+    shift:        { th: "กะ {s}", en: "Shift {s}" },
+    low:          { th: "ใกล้หมด", en: "Low" },
+    stockLeft:    { th: "เหลือ {n} {u}", en: "{n} {u} left" },
+    stockMin:     { th: "ขั้นต่ำ {n}", en: "Min {n}" },
+    stockCount:   { th: "{n} รายการ", en: "{n} items" },
+    reorderToast: { th: "สร้างคำสั่งซื้อวัสดุ {n} รายการแล้ว (ตัวอย่าง)", en: "Purchase order created for {n} items (demo)" },
+    exportToast:  { th: "ส่งออกรายงาน{p}แล้ว (ตัวอย่าง)", en: "{p} report exported (demo)" },
+    staffToast:   { th: "เปิดฟอร์มเพิ่มเจ้าหน้าที่ (ตัวอย่าง)", en: "Add staff form opened (demo)" },
+    remindToast:  { th: "ส่งการแจ้งเตือนยอดค้างชำระ ฿9,000 ถึงผู้ป่วย 1 รายแล้ว (ตัวอย่าง)", en: "Reminder for ฿9,000 outstanding sent to 1 patient (demo)" },
+    comingSoon:   { th: "เมนูนี้จะเปิดให้ใช้เร็ว ๆ นี้", en: "This section is coming soon" },
+    chartAria:    { th: "กราฟแท่งรายได้{p}", en: "Revenue bar chart, {p}" }
+  };
+  function t(k, vars) {
+    var s = T[k] ? T[k][lang] : k;
+    if (vars) Object.keys(vars).forEach(function (v) { s = s.split("{" + v + "}").join(vars[v]); });
+    return s;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  var MONTHS = { th: ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"],
+                 en: ["January","February","March","April","May","June","July","August","September","October","November","December"] };
+  var MONTHS_SHORT = { th: ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."],
+                       en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] };
+  var WEEKDAYS = { th: ["วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"],
+                   en: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"] };
+  var WD_SHORT = { th: ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."], en: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] };
+  function yearLabel(y) { return lang === "th" ? String(y + 543) : String(y); }
+  function fmtLong(d) { return WEEKDAYS[lang][d.getDay()] + (lang === "th" ? "ที่ " : ", ") + d.getDate() + " " + MONTHS[lang][d.getMonth()] + " " + yearLabel(d.getFullYear()); }
+  function fmtShort(d) { return d.getDate() + " " + MONTHS_SHORT[lang][d.getMonth()] + " " + yearLabel(d.getFullYear()); }
+  function fmtRange(a, b) {
+    if (a.getMonth() !== b.getMonth() || a.getFullYear() !== b.getFullYear()) return a.getDate() + " " + MONTHS_SHORT[lang][a.getMonth()] + " – " + b.getDate() + " " + MONTHS_SHORT[lang][b.getMonth()] + " " + yearLabel(b.getFullYear());
+    return a.getDate() + "–" + b.getDate() + " " + MONTHS_SHORT[lang][b.getMonth()] + " " + yearLabel(b.getFullYear());
+  }
+  function fmtPrice(n) { return "฿" + Math.round(n).toLocaleString("en-US"); }
+  function fmtK(n) { return n >= 1000 ? "฿" + (Math.round(n / 100) / 10) + "k" : "฿" + n; }
+
+  function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function mondayOf(d) { var x = dayStart(d); var wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
+  function key(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+
+  var TODAY = dayStart(new Date());
+  var THIS_MONDAY = mondayOf(TODAY);
+
+  /* ===================== Data (same sample as Staff Dashboard / Weekly Calendar) ===================== */
+  var DENTISTS = {
+    paweena:   { th: "ทพญ. ปวีณา ศรีสุข", en: "Dr. Paweena Srisuk", ini: { th: "ป", en: "P" } },
+    thanakorn: { th: "ทพ. ธนกร วงศ์อนันต์", en: "Dr. Thanakorn Wonganan", ini: { th: "ธ", en: "T" } },
+    nicha:     { th: "ทพญ. ณิชา รุ่งเรือง", en: "Dr. Nicha Rungrueang", ini: { th: "ณ", en: "N" } }
+  };
+  var DENTIST_ORDER = ["paweena", "thanakorn", "nicha"];
+  var WEEK_CAPACITY = 12; // slots per dentist per week (same assumption as Staff Dashboard)
+  var DAY_CAPACITY = 2;   // = 12 / 6 working days (Mon-Sat)
+  var PROCS = {
+    scaling:    { th: "ขูดหินปูน", en: "Scaling", price: 800 },
+    filling:    { th: "อุดฟัน", en: "Filling", price: 700 },
+    checkup:    { th: "ตรวจสุขภาพ", en: "Check-up", price: 300 },
+    rootcanal:  { th: "รักษารากฟัน", en: "Root Canal", price: 4500 },
+    extraction: { th: "ถอนฟัน", en: "Extraction", price: 800 },
+    whitening:  { th: "ฟอกสีฟัน", en: "Whitening", price: 3500 }
+  };
+  var PROC_ORDER = ["rootcanal", "whitening", "scaling", "extraction", "filling", "checkup"];
+  var PATIENTS = [
+    { hn: "HN-2569-0001", th: "สมชาย มหาธาดา", en: "Somchai Mahathada" },
+    { hn: "HN-2569-0002", th: "สุดา แก้วมณี", en: "Suda Kaewmanee" },
+    { hn: "HN-2569-0003", th: "อนุชา ทองดี", en: "Anucha Thongdee" },
+    { hn: "HN-2569-0004", th: "พิมพ์ชนก ศรีสุข", en: "Pimchanok Srisuk" },
+    { hn: "HN-2569-0005", th: "กิตติพงษ์ วงศ์ใหญ่", en: "Kittipong Wongyai" },
+    { hn: "HN-2569-0006", th: "นภัสสร จันทร์เพ็ญ", en: "Napatsorn Janpen" },
+    { hn: "HN-2569-0007", th: "ธนภัทร บุญมี", en: "Thanaphat Boonmee" },
+    { hn: "HN-2569-0008", th: "วราภรณ์ อินทร์แก้ว", en: "Waraporn Inkaew" }
+  ];
+  var SAMPLE = [
+    { w: -1, d: 1, time: "10:00", proc: "scaling",    dentist: "paweena",   status: "confirmed",   room: 2 },
+    { w: -1, d: 4, time: "15:00", proc: "checkup",    dentist: "nicha",     status: "confirmed",   room: 1 },
+    { w:  0, d: 0, time: "09:30", proc: "scaling",    dentist: "paweena",   status: "confirmed",   room: 2 },
+    { w:  0, d: 1, time: "13:00", proc: "filling",    dentist: "thanakorn", status: "pending",     room: 3 },
+    { w:  0, d: 3, time: "10:30", proc: "rootcanal",  dentist: "thanakorn", status: "urgent",      room: 3 },
+    { w:  0, d: 3, time: "16:00", proc: "checkup",    dentist: "nicha",     status: "confirmed",   room: 1 },
+    { w:  0, d: 4, time: "11:00", proc: "extraction", dentist: "paweena",   status: "pending",     room: 2 },
+    { w:  0, d: 5, time: "14:30", proc: "whitening",  dentist: "nicha",     status: "rescheduled", room: 1 },
+    { w:  1, d: 1, time: "09:00", proc: "whitening",  dentist: "nicha",     status: "confirmed",   room: 1 },
+    { w:  1, d: 3, time: "15:30", proc: "filling",    dentist: "paweena",   status: "pending",     room: 2 },
+    { w:  1, d: 5, time: "10:00", proc: "checkup",    dentist: "thanakorn", status: "confirmed",   room: 3 },
+    { w:  2, d: 2, time: "11:30", proc: "rootcanal",  dentist: "thanakorn", status: "confirmed",   room: 3 },
+    { w:  2, d: 4, time: "16:30", proc: "scaling",    dentist: "paweena",   status: "pending",     room: 2 }
+  ];
+  var EXTRA = [
+    { w: -1, d: 2, time: "11:00", proc: "filling",    dentist: "thanakorn", status: "confirmed", room: 3, p: 2 },
+    { w:  0, d: 2, time: "10:00", proc: "scaling",    dentist: "paweena",   status: "confirmed", room: 2, p: 1 },
+    { w:  0, d: 2, time: "14:00", proc: "rootcanal",  dentist: "thanakorn", status: "confirmed", room: 3, p: 4 },
+    { w:  0, d: 2, time: "17:00", proc: "checkup",    dentist: "nicha",     status: "pending",   room: 1, p: 5 },
+    { w:  1, d: 0, time: "13:30", proc: "extraction", dentist: "paweena",   status: "confirmed", room: 2, p: 6 },
+    { w:  1, d: 2, time: "16:00", proc: "whitening",  dentist: "nicha",     status: "pending",   room: 1, p: 7 }
+  ];
+  // Admin-only history: earlier weeks of this and the previous month, so "This month" and the
+  // previous-period comparison have data. Generated deterministically (seeded) on open days.
+  function seeded(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; }
+  var PROC_KEYS = Object.keys(PROCS);
+  var HISTORY = [];
+  (function () {
+    var start = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1);
+    var end = addDays(THIS_MONDAY, -7); // before last week: last week and later come from SAMPLE/EXTRA
+    var rnd = seeded(20261217);
+    for (var d = start; d < end; d = addDays(d, 1)) {
+      if (d.getDay() === 0) continue;
+      var n = 2 + Math.floor(rnd() * 4); // 2-5 appointments per open day
+      for (var i = 0; i < n; i++) {
+        var proc = PROC_KEYS[Math.floor(rnd() * PROC_KEYS.length)];
+        var dentist = proc === "rootcanal" ? "thanakorn" : proc === "whitening" ? "nicha" : (rnd() < 0.7 ? "paweena" : DENTIST_ORDER[Math.floor(rnd() * 3)]);
+        var hour = 9 + Math.floor(rnd() * 9);
+        HISTORY.push({ date: d, time: ("0" + hour).slice(-2) + ":" + (rnd() < 0.5 ? "00" : "30"), proc: proc, dentist: dentist,
+                       status: "confirmed", patient: Math.floor(rnd() * PATIENTS.length), outcome: rnd() < 0.06 ? "noshow" : "done" });
+      }
+    }
+  })();
+  // Treatment History: whitening cancelled on 2 Aug 2026 (outside the dashboard periods).
+  function mk(s, i, pIdx) {
+    return { id: "s" + i, date: addDays(THIS_MONDAY, s.w * 7 + s.d), time: s.time, proc: s.proc, dentist: s.dentist,
+             status: s.status, room: s.room, patient: pIdx, outcome: "scheduled" };
+  }
+  var APPTS = SAMPLE.map(function (s, i) { return mk(s, i, 0); })
+    .concat(EXTRA.map(function (s, i) { return mk(s, 100 + i, s.p); }))
+    .concat(HISTORY);
+  // [Interactive] saved status changes and bookings made in the app
+  APPTS.forEach(function (a) { if (a.outcome === "scheduled") FS.applyOv(a); });
+  FS.bookings().forEach(function (b) { var a = FS.bookingToAppt(b); a.patient = 0; a.outcome = "scheduled"; APPTS.push(a); });
+
+  // Payment page invoices (HN-2569-0001)
+  var INVOICES = [
+    { ref: "INV-2026-0015", date: "2026-12-15", th: "รักษารากฟัน (ครั้งที่ 2)", en: "Root Canal (visit 2)", amount: 4500, status: "pending" },
+    { ref: "INV-2026-0014", date: "2026-11-20", th: "รักษารากฟัน (ครั้งที่ 1)", en: "Root Canal (visit 1)", amount: 4500, status: "pending" }
+  ];
+
+  if (FS.paid()) INVOICES.forEach(function (i) { i.status = "paid"; }); // [Interactive] paid on the Payment page
+  function pendingInv() { return INVOICES.filter(function (i) { return i.status === "pending"; }); }
+  /* ===================== Periods ===================== */
+  var period = "week";
+  function bounds(p, shift) {
+    shift = shift || 0;
+    if (p === "today") { var a = addDays(TODAY, shift); return { start: a, end: addDays(a, 1) }; }
+    if (p === "week") { var m = addDays(THIS_MONDAY, 7 * shift); return { start: m, end: addDays(m, 7) }; }
+    var s = new Date(TODAY.getFullYear(), TODAY.getMonth() + shift, 1);
+    return { start: s, end: new Date(s.getFullYear(), s.getMonth() + 1, 1) };
+  }
+  function inRange(a, b) { return APPTS.filter(function (x) { return x.date >= b.start && x.date < b.end; }); }
+  function price(a) { return PROCS[a.proc].price; }
+  function isPast(a) { return a.date < TODAY || (key(a.date) === key(TODAY) && false); }
+  function sum(list) { return list.reduce(function (s, a) { return s + price(a); }, 0); }
+  function openDays(b) { var n = 0; for (var d = b.start; d < b.end; d = addDays(d, 1)) if (d.getDay() !== 0) n++; return n; }
+
+  function periodLabel() {
+    var b = bounds(period);
+    if (period === "today") return t("rangeToday", { d: fmtLong(TODAY) });
+    if (period === "week") return t("rangeWeek", { r: fmtRange(b.start, addDays(b.end, -1)) });
+    return t("rangeMonth", { m: MONTHS[lang][b.start.getMonth()] + " " + yearLabel(b.start.getFullYear()) });
+  }
+  function prevName() { return t(period === "today" ? "prevToday" : period === "week" ? "prevWeek" : "prevMonth"); }
+
+  /* ===================== Render ===================== */
+  function deltaBadge(el, cur, prev) {
+    el.classList.remove("down", "flat");
+    if (!prev) { el.textContent = "—"; el.classList.add("flat"); el.setAttribute("aria-label", t("noPrev")); return; }
+    var pct = Math.round((cur - prev) / prev * 100);
+    var diff = cur - prev;
+    var amount = (diff < 0 ? "−฿" : "฿") + Math.abs(diff).toLocaleString("en-US");
+    el.textContent = (pct > 0 ? "▲ " : pct < 0 ? "▼ " : "• ") + (Math.abs(pct) > 99 ? amount : Math.abs(pct) + "%");
+    if (pct < 0) el.classList.add("down");
+    if (pct === 0) el.classList.add("flat");
+    el.setAttribute("aria-label", el.textContent.replace("▲ ", "+").replace("▼ ", "-") + " " + t("vsPrev", { p: prevName() }));
+  }
+
+  function renderKpis() {
+    var b = bounds(period), list = inRange(0, b), prevList = inRange(0, bounds(period, -1));
+    var rev = sum(list), prevRev = sum(prevList);
+    var collected = sum(list.filter(function (a) { return a.date < TODAY; }));
+    $("kpiRevenue").textContent = fmtPrice(rev);
+    $("kpiRevenueSub").textContent = t("collected", { a: fmtPrice(collected), b: fmtPrice(rev - collected) }) + " · " + t("vsPrev", { p: prevName() });
+    deltaBadge($("kpiRevenueDelta"), rev, prevRev);
+
+    var done = list.filter(function (a) { return a.date < TODAY; }).length;
+    var pend = list.filter(function (a) { return a.status === "pending"; }).length;
+    $("kpiAppts").textContent = list.length;
+    $("kpiApptsSub").textContent = t("apptSub", { n: done, p: pend });
+
+    var news = { today: 0, week: 2, month: 7 }[period];
+    if (period === "today" && TODAY.getDay() !== 0) news = 1;
+    $("kpiNew").textContent = news;
+    $("kpiNewSub").textContent = t("newSub");
+
+    var cancelled = list.filter(function (a) { return a.outcome === "cancelled"; }).length;
+    var noshow = list.filter(function (a) { return a.outcome === "noshow"; }).length;
+    var denom = list.length + cancelled;
+    var rate = denom ? Math.round((cancelled + noshow) / denom * 1000) / 10 : 0;
+    $("kpiNoShow").textContent = rate + "%";
+    $("kpiNoShowSub").textContent = t("nsSub", { c: cancelled, n: noshow, t: denom });
+
+    var out = INVOICES.reduce(function (s, i) { return s + (i.status === "pending" ? i.amount : 0); }, 0);
+    $("kpiOut").textContent = fmtPrice(out);
+    $("kpiOutSub").textContent = t("outSub", { n: pendingInv().length, p: pendingInv().length ? 1 : 0 });
+  }
+
+  // Buckets for the trend chart
+  function buckets(p, b) {
+    var out = [];
+    if (p === "today") {
+      for (var h = 9; h <= 18; h++) out.push({ label: ("0" + h).slice(-2), test: (function (h) { return function (a) { return parseInt(a.time, 10) === h; }; })(h) });
+    } else if (p === "week") {
+      for (var i = 0; i < 7; i++) out.push({ label: WD_SHORT[lang][addDays(b.start, i).getDay()], date: addDays(b.start, i),
+        test: (function (d) { return function (a) { return key(a.date) === key(d); }; })(addDays(b.start, i)) });
+    } else {
+      var w = 1;
+      for (var d = b.start; d < b.end; d = addDays(d, 7), w++) {
+        var e = addDays(d, 7); if (e > b.end) e = b.end;
+        out.push({ label: (lang === "th" ? "ส." : "W") + w, test: (function (s, e) { return function (a) { return a.date >= s && a.date < e; }; })(d, e) });
+      }
+    }
+    return out;
+  }
+  function niceMax(v) {
+    if (v <= 0) return 1000;
+    var p = Math.pow(10, Math.floor(Math.log10(v)));
+    var steps = [1, 2, 2.5, 5, 10];
+    for (var i = 0; i < steps.length; i++) if (steps[i] * p >= v) return steps[i] * p;
+    return 10 * p;
+  }
+  function renderTrend() {
+    var b = bounds(period), pb = bounds(period, -1);
+    var list = inRange(0, b), prev = inRange(0, pb);
+    var bk = buckets(period, b), pbk = buckets(period, pb);
+    var vals = bk.map(function (x) { return sum(list.filter(x.test)); });
+    var pvals = pbk.map(function (x) { return sum(prev.filter(x.test)); });
+    var total = sum(list);
+    $("trendTotal").textContent = fmtPrice(total);
+    var n = bk.filter(function (x, i) { return vals[i] > 0; }).length || 1;
+    $("trendAvg").textContent = t("avg", { a: fmtPrice(total / n) });
+    $("trendRange").textContent = prevName() ? "" : "";
+
+    var W = 326, H = 190, L = 38, R = 6, Tp = 18, B = 26;
+    var max = niceMax(Math.max.apply(null, vals.concat(pvals).concat([0])));
+    var iw = W - L - R, ih = H - Tp - B;
+    var slot = iw / bk.length, bw = Math.min(22, slot * 0.56);
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t("chartAria", { p: periodLabel() })) + '">';
+    s += '<defs><linearGradient id="barG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#0ea5a4"/></linearGradient></defs>';
+    for (var g = 0; g <= 4; g++) {
+      var y = Tp + ih - ih * g / 4;
+      s += '<line x1="' + L + '" y1="' + y + '" x2="' + (W - R) + '" y2="' + y + '" stroke="#d9e6ea" stroke-width="1"' + (g ? ' stroke-dasharray="3 3"' : '') + '/>';
+      s += '<text x="' + (L - 5) + '" y="' + (y + 3.5) + '" text-anchor="end" font-size="9.5" fill="#6b7f88" font-family="Sarabun, sans-serif">' + fmtK(max * g / 4) + '</text>';
+    }
+    bk.forEach(function (x, i) {
+      var cx = L + slot * i + slot / 2;
+      var pv = pvals[i] || 0;
+      if (pv > 0) {
+        var ph = ih * pv / max;
+        s += '<rect x="' + (cx - bw / 2 + 4) + '" y="' + (Tp + ih - ph) + '" width="' + bw + '" height="' + ph + '" rx="3" fill="#c9d8de"><title>' + esc(prevName() + ": " + fmtPrice(pv)) + '</title></rect>';
+      }
+      var v = vals[i], bh = ih * v / max;
+      var isToday = period === "week" && x.date && key(x.date) === key(TODAY);
+      if (v > 0) {
+        s += '<rect x="' + (cx - bw / 2 - (pv > 0 ? 4 : 0)) + '" y="' + (Tp + ih - bh) + '" width="' + bw + '" height="' + bh + '" rx="3" fill="url(#barG)"' + (isToday ? ' stroke="#12303a" stroke-width="1.5"' : '') + '><title>' + esc(x.label + ": " + fmtPrice(v)) + '</title></rect>';
+        if (bk.length <= 7) s += '<text x="' + (cx - (pv > 0 ? 4 : 0)) + '" y="' + (Tp + ih - bh - 5) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#0b7f7e" font-family="Prompt, sans-serif">' + fmtK(v) + '</text>';
+      }
+      s += '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="' + (isToday ? "#0b7f7e" : "#6b7f88") + '" font-weight="' + (isToday ? "700" : "400") + '" font-family="Sarabun, sans-serif">' + esc(x.label) + '</text>';
+    });
+    s += '</svg>';
+    $("trendChart").innerHTML = s;
+  }
+
+  function renderServices() {
+    var list = inRange(0, bounds(period));
+    var total = sum(list);
+    var rows = PROC_ORDER.map(function (p) {
+      var l = list.filter(function (a) { return a.proc === p; });
+      return { p: p, n: l.length, v: sum(l) };
+    }).filter(function (r) { return r.n; }).sort(function (a, b) { return b.v - a.v; });
+    $("svcCount").textContent = t("svcCount", { n: rows.length });
+    if (!rows.length) { $("svcList").innerHTML = '<p class="muted-note">' + esc(t("noData")) + '</p>'; return; }
+    var max = rows[0].v;
+    $("svcList").innerHTML = rows.map(function (r) {
+      var pct = total ? Math.round(r.v / total * 100) : 0;
+      return '<div class="svc-row"><div class="svc-name">' + esc(PROCS[r.p][lang]) + '<small>' + esc(t("svcN", { n: r.n })) + '</small></div>' +
+        '<div class="svc-bar" role="img" aria-label="' + esc(PROCS[r.p][lang] + " " + fmtPrice(r.v) + " " + pct + "%") + '"><span style="width:' + Math.max(4, Math.round(r.v / max * 100)) + '%"></span></div>' +
+        '<div class="svc-val">' + fmtPrice(r.v) + '<small>' + pct + '%</small></div></div>';
+    }).join("");
+  }
+
+  function renderDentists() {
+    var b = bounds(period), list = inRange(0, b);
+    var cap = period === "today" ? (TODAY.getDay() === 0 ? 0 : DAY_CAPACITY) : period === "week" ? WEEK_CAPACITY : Math.round(WEEK_CAPACITY * openDays(b) / 6);
+    $("denCap").textContent = t(period === "today" ? "capDay" : period === "week" ? "capWeek" : "capMonth", { n: cap });
+    $("denList").innerHTML = DENTIST_ORDER.map(function (id, i) {
+      var l = list.filter(function (a) { return a.dentist === id; });
+      var pct = cap ? Math.min(100, Math.round(l.length / cap * 100)) : 0;
+      var d = DENTISTS[id];
+      return '<div class="den-row"><div class="den-top"><div class="den-av d' + (i + 1) + '" aria-hidden="true">' + esc(d.ini[lang]) + '</div>' +
+        '<div class="den-info"><div class="den-name">' + esc(d[lang]) + '</div><div class="den-sub">' + esc(T.specialty[id][lang]) + ' · ' + l.length + ' ' + esc(lang === "th" ? "นัด" : (l.length === 1 ? "appointment" : "appointments")) + '</div></div>' +
+        '<div class="den-pct">' + pct + '%</div></div>' +
+        '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(d[lang]) + '"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="den-load"><span>' + esc(t("util", { n: l.length, c: cap })) + '</span><span>' + esc(t("denRev", { a: fmtPrice(sum(l)) })) + '</span></div></div>';
+    }).join("");
+  }
+
+  function renderInvoices() {
+    var list = pendingInv();
+    $("invCount").textContent = t("invCount", { n: list.length });
+    $("invList").innerHTML = list.length ? list.map(function (inv) {
+      var p = inv.date.split("-").map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+      var days = Math.max(0, Math.round((TODAY - d) / 86400000));
+      return '<li><span class="i-ref">' + esc(inv.ref) + '</span><span class="i-amt">' + fmtPrice(inv.amount) + '</span>' +
+        '<span class="i-meta">' + esc(PATIENTS[0][lang] + " · " + inv[lang] + " · " + fmtShort(d)) + '<br>' + esc(t("dueDays", { n: days })) + '</span>' +
+        '<span class="i-st"><span class="badge pending">' + esc(t("pendingB")) + '</span></span></li>';
+    }).join("") : '<li style="display:block;text-align:center;color:var(--muted)">' + esc(lang === "th" ? "ไม่มียอดค้างชำระ ผู้ป่วยชำระครบแล้ว" : "No outstanding invoices: paid in full") + "</li>";
+    $("invTotal").textContent = fmtPrice(list.reduce(function (s, i) { return s + i.amount; }, 0));
+  }
+
+  var FEED = [
+    { k: "book",  time: { th: "วันนี้ 09:12", en: "Today 09:12" }, th: "<b>สมชาย มหาธาดา</b> มีนัดรักษารากฟัน 10:30 กับ ทพ. ธนกร (เคสเร่งด่วน)", en: "<b>Somchai Mahathada</b> has a root canal at 10:30 with Dr. Thanakorn (urgent)" },
+    { k: "",      time: { th: "วันนี้ 08:45", en: "Today 08:45" }, th: "<b>มาลี ศรีสวัสดิ์</b> เปิดคลินิกและตรวจสอบตารางนัดวันนี้", en: "<b>Malee Srisawat</b> opened the clinic and checked today's schedule" },
+    { k: "pay",   time: { th: "15 ธ.ค. 11:40", en: "15 Dec 11:40" }, th: "ออกใบแจ้งหนี้ <b>INV-2026-0015</b> ฿4,500 (รักษารากฟัน ครั้งที่ 2) สถานะค้างชำระ", en: "Invoice <b>INV-2026-0015</b> ฿4,500 issued (Root canal visit 2), pending" },
+    { k: "book",  time: { th: "15 ธ.ค. 10:05", en: "15 Dec 10:05" }, th: "<b>สมชาย มหาธาดา</b> เลื่อนนัดฟอกสีฟันเป็นวันเสาร์ 14:30", en: "<b>Somchai Mahathada</b> rescheduled whitening to Saturday 14:30" },
+    { k: "alert", time: { th: "14 ธ.ค. 16:20", en: "14 Dec 16:20" }, th: "แจ้งเตือนสต็อก: ถุงมือตรวจโรคเหลือต่ำกว่าขั้นต่ำ", en: "Stock alert: examination gloves below minimum" },
+    { k: "",      time: { th: "14 ธ.ค. 09:30", en: "14 Dec 09:30" }, th: "<b>สมชาย มหาธาดา</b> ขูดหินปูนกับ ทพญ. ปวีณา เสร็จเรียบร้อย", en: "<b>Somchai Mahathada</b> completed scaling with Dr. Paweena" }
+  ];
+  function renderFeed() {
+    $("feedList").innerHTML = FEED.map(function (f) {
+      return '<li class="' + f.k + '"><div class="f-text">' + f[lang] + '</div><div class="f-time">' + esc(f.time[lang]) + '</div></li>';
+    }).join("");
+  }
+
+  var STAFF = [
+    { th: "มาลี ศรีสวัสดิ์", en: "Malee Srisawat", role: { th: "เจ้าหน้าที่ต้อนรับ", en: "Receptionist" }, ini: { th: "ม", en: "M" }, shift: "08:30–17:30", dentist: false },
+    { th: "ทพญ. ปวีณา ศรีสุข", en: "Dr. Paweena Srisuk", role: { th: "ทันตแพทย์ · ทันตกรรมทั่วไป", en: "Dentist · General dentistry" }, ini: { th: "ป", en: "P" }, shift: "09:00–18:00", dentist: true },
+    { th: "ทพ. ธนกร วงศ์อนันต์", en: "Dr. Thanakorn Wonganan", role: { th: "ทันตแพทย์ · รักษารากฟัน", en: "Dentist · Root canal" }, ini: { th: "ธ", en: "T" }, shift: "09:00–18:00", dentist: true },
+    { th: "ทพญ. ณิชา รุ่งเรือง", en: "Dr. Nicha Rungrueang", role: { th: "ทันตแพทย์ · ฟอกสีฟัน", en: "Dentist · Whitening" }, ini: { th: "ณ", en: "N" }, shift: "10:00–19:00", dentist: true },
+    { th: "ปรียา แสงทอง", en: "Preeya Saengthong", role: { th: "ผู้ช่วยทันตแพทย์", en: "Dental assistant" }, ini: { th: "ป", en: "P" }, shift: "08:30–17:30", dentist: false }
+  ];
+  STAFF = STAFF.concat(FS.store.get("staff-extra", []) || []); // [Interactive] staff added with "Add staff"
+  function renderStaff() {
+    var open = TODAY.getDay() !== 0;
+    $("staffCount").textContent = t("staffCount", { n: open ? STAFF.length : 0 });
+    $("staffList").innerHTML = STAFF.map(function (s) {
+      return '<li><div class="s-av" aria-hidden="true">' + esc(s.ini[lang]) + '</div><div class="s-main"><div class="s-name">' + esc(s[lang]) + '</div>' +
+        '<div class="s-role">' + esc(s.role[lang] + " · " + t("shift", { s: s.shift })) + '</div></div>' +
+        '<span class="badge ' + (open ? "onduty" : "off") + '">' + esc(t(open ? "onduty" : "offduty")) + '</span></li>';
+    }).join("");
+  }
+
+  var STOCK = [
+    { th: "ถุงมือตรวจโรค (กล่อง)", en: "Examination gloves (boxes)", n: 3, min: 10, u: { th: "กล่อง", en: "boxes" } },
+    { th: "ยาชาเฉพาะที่ (หลอด)", en: "Local anaesthetic (cartridges)", n: 12, min: 30, u: { th: "หลอด", en: "cartridges" } },
+    { th: "วัสดุอุดฟันคอมโพสิต (หลอด)", en: "Composite resin (syringes)", n: 5, min: 8, u: { th: "หลอด", en: "syringes" } },
+    { th: "หน้ากากอนามัย (กล่อง)", en: "Face masks (boxes)", n: 6, min: 8, u: { th: "กล่อง", en: "boxes" } }
+  ];
+  function renderStock() {
+    var orders = FS.store.get("supply-orders", {}) || {};
+    var open = STOCK.filter(function (s, i) { return !orders[i]; }).length;
+    $("stockCount").textContent = t("stockCount", { n: open });
+    $("stockList").innerHTML = STOCK.map(function (s, i) {
+      var pct = Math.round(s.n / s.min * 100), o = orders[i];
+      var badge = o ? '<span class="badge onduty">' + esc(lang === "th" ? "สั่งแล้ว +" + o.qty : "Ordered +" + o.qty) + "</span>"
+                    : '<span class="badge ' + (pct < 50 ? "low" : "pending") + '">' + esc(t("low")) + "</span>";
+      return '<li><div class="st-top"><span class="st-name">' + esc(s[lang]) + "</span>" + badge + "</div>" +
+        '<div class="st-bar' + (pct < 50 ? "" : " mid") + '" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="st-meta"><span>' + esc(t("stockLeft", { n: s.n, u: s.u[lang] })) + "</span><span>" + esc(o ? (lang === "th" ? "รอรับของ " + o.qty + " " + s.u.th : o.qty + " " + s.u.en + " on order") : t("stockMin", { n: s.min })) + "</span></div></li>";
+    }).join("");
+    $("reorderBtn").disabled = !open;
+  }
+
+  function renderHeader() {
+    $("greetDate").textContent = fmtLong(TODAY);
+    $("greetInitial").textContent = lang === "th" ? "บ" : "B";
+    var h = new Date().getHours();
+    var hi = lang === "th" ? (h < 12 ? "สวัสดีตอนเช้า" : h < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น") : (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening");
+    $("greetHi").textContent = hi;
+    $("greetHi").setAttribute("data-th", hi); // overwritten below per language anyway
+    $("periodRange").textContent = periodLabel();
+    document.querySelectorAll(".period button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-period") === period)); });
+  }
+
+  function renderAll() {
+    renderHeader(); renderKpis(); renderTrend(); renderServices(); renderDentists();
+    renderInvoices(); renderFeed(); renderStaff(); renderStock();
+  }
+
+  /* ===================== Toast ===================== */
+  var toastTimer = null;
+  function toast(msg, isError) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.toggle("error", !!isError);
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+  }
+
+  document.querySelectorAll(".period button").forEach(function (b) {
+    b.addEventListener("click", function () { period = b.getAttribute("data-period"); renderAll(); });
+  });
+  document.querySelectorAll("[data-qa]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var a = b.getAttribute("data-qa");
+      if (a === "export") exportCsv();
+      else if (a === "staff") addStaff();
+      else if (a === "remind") FS.remind(function (ch) {
+        FEED.unshift({ k: "pay", time: { th: "เมื่อสักครู่", en: "Just now" }, th: "ส่งแจ้งเตือนยอดค้าง ฿9,000 ถึง <b>สมชาย มหาธาดา</b> ทาง " + ch.toUpperCase(), en: "Sent a ฿9,000 balance reminder to <b>Somchai Mahathada</b> via " + ch.toUpperCase() });
+        renderFeed();
+      });
+    });
+  });
+  $("reorderBtn").addEventListener("click", orderSupplies);
+
+  /* ===================== [Interactive] quick actions ===================== */
+  function csvCell(v) { v = String(v == null ? "" : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  var ST_LABEL = { confirmed: { th: "ยืนยันแล้ว", en: "Confirmed" }, pending: { th: "รอยืนยัน", en: "Pending" }, urgent: { th: "เร่งด่วน", en: "Urgent" }, rescheduled: { th: "เลื่อนนัด", en: "Rescheduled" } };
+  function exportCsv() {
+    var b = bounds(period);
+    var list = inRange(0, b).slice().sort(function (x, y) { return x.date - y.date || (x.time < y.time ? -1 : x.time > y.time ? 1 : 0); });
+    var th = lang === "th";
+    var rows = [
+      [th ? "รายงานคลินิกทันตกรรมฟ้าใส" : "Fahsai Dental Clinic report", periodLabel()],
+      [th ? "รายได้รวม (บาท)" : "Total revenue (THB)", sum(list)],
+      [th ? "จำนวนนัด" : "Appointments", list.length],
+      [th ? "ยอดค้างชำระ (บาท)" : "Outstanding (THB)", pendingInv().reduce(function (s, i) { return s + i.amount; }, 0)],
+      [],
+      th ? ["วันที่", "เวลา", "HN", "ผู้ป่วย", "บริการ", "ทันตแพทย์", "สถานะ", "ราคา (บาท)"] : ["Date", "Time", "HN", "Patient", "Service", "Dentist", "Status", "Price (THB)"]
+    ];
+    list.forEach(function (a) {
+      var st = a.outcome === "noshow" ? { th: "ไม่มาตามนัด", en: "No-show" } : (a.date < TODAY ? { th: "เสร็จสิ้น", en: "Completed" } : (ST_LABEL[a.status] || ST_LABEL.confirmed));
+      rows.push([key(a.date), a.time, PATIENTS[a.patient].hn, PATIENTS[a.patient][lang], PROCS[a.proc][lang], DENTISTS[a.dentist][lang], st[lang], price(a)]);
+    });
+    var csv = "\ufeff" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
+    FS.download("fahsai-report-" + period + "-" + key(TODAY) + ".csv", csv, "text/csv;charset=utf-8");
+    toast(th ? "ดาวน์โหลดรายงาน CSV (" + list.length + " นัด) แล้ว" : "CSV report downloaded (" + list.length + " appointments)");
+  }
+  var ROLES = [
+    { id: "reception", th: "เจ้าหน้าที่ต้อนรับ", en: "Receptionist" },
+    { id: "assistant", th: "ผู้ช่วยทันตแพทย์", en: "Dental assistant" },
+    { id: "hygienist", th: "นักอนามัยช่องปาก", en: "Dental hygienist" },
+    { id: "dentist", th: "ทันตแพทย์", en: "Dentist" }
+  ];
+  function addStaff() {
+    var th = lang === "th";
+    FS.open({
+      modal: true,
+      title: { th: "เพิ่มเจ้าหน้าที่เข้าเวร", en: "Add staff on duty" },
+      html: '<label class="fs-field"><span>' + (th ? "ชื่อ-นามสกุล" : "Full name") + '</span><input id="asName" autocomplete="off" placeholder="' + (th ? "เช่น สมศรี ใจดี" : "e.g. Somsri Jaidee") + '"><div class="fs-err" id="asErr" hidden></div></label>' +
+        '<label class="fs-field"><span>' + (th ? "ตำแหน่ง" : "Role") + '</span><select id="asRole">' + ROLES.map(function (r) { return '<option value="' + r.id + '">' + esc(r[lang]) + "</option>"; }).join("") + "</select></label>" +
+        '<label class="fs-field"><span>' + (th ? "กะ" : "Shift") + '</span><select id="asShift"><option>08:30–17:30</option><option>09:00–18:00</option><option>10:00–19:00</option><option>12:00–20:00</option></select></label>',
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "save", cls: "primary", label: { th: "เพิ่ม", en: "Add" } }],
+      onAction: function (id, api) {
+        if (id !== "save") return;
+        var name = api.q("#asName").value.trim();
+        if (name.length < 2) {
+          api.q("#asName").setAttribute("aria-invalid", "true");
+          var e = api.q("#asErr"); e.hidden = false; e.textContent = th ? "กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร" : "Please enter at least 2 characters";
+          api.q("#asName").focus();
+          return true;
+        }
+        var r = ROLES.filter(function (x) { return x.id === api.q("#asRole").value; })[0];
+        var entry = { th: name, en: name, role: { th: r.th, en: r.en }, ini: { th: name.charAt(0), en: name.charAt(0).toUpperCase() }, shift: api.q("#asShift").value, dentist: r.id === "dentist", added: true };
+        var extra = FS.store.get("staff-extra", []) || []; extra.push(entry); FS.store.set("staff-extra", extra);
+        STAFF.push(entry);
+        FEED.unshift({ k: "", time: { th: "เมื่อสักครู่", en: "Just now" }, th: "เพิ่ม <b>" + esc(name) + "</b> (" + r.th + ") เข้าเวร " + entry.shift, en: "Added <b>" + esc(name) + "</b> (" + r.en + ") on duty " + entry.shift });
+        renderStaff(); renderFeed();
+        toast(th ? "เพิ่ม " + name + " เข้าเวรแล้ว" : name + " added to staff on duty");
+      }
+    });
+  }
+  function orderSupplies() {
+    var th = lang === "th", orders = FS.store.get("supply-orders", {}) || {};
+    var rows = STOCK.map(function (s, i) {
+      if (orders[i]) return "";
+      var sug = Math.max(1, s.min * 2 - s.n);
+      return '<label class="fs-field"><span>' + esc(s[lang]) + " · " + esc(t("stockLeft", { n: s.n, u: s.u[lang] })) + '</span><input type="number" min="0" max="999" step="1" inputmode="numeric" data-qty="' + i + '" value="' + sug + '"></label>';
+    }).join("");
+    if (!rows) { toast(th ? "สั่งซื้อครบทุกรายการแล้ว" : "All items are already on order"); return; }
+    FS.open({
+      modal: true,
+      title: { th: "สั่งซื้อวัสดุ", en: "Order supplies" },
+      sub: { th: "ระบุจำนวนที่ต้องการ (0 = ไม่สั่ง)", en: "Enter quantities (0 = skip)" },
+      html: rows,
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "order", cls: "primary", label: { th: "ยืนยันสั่งซื้อ", en: "Place order" } }],
+      onAction: function (id, api) {
+        if (id !== "order") return;
+        var n = 0;
+        api.el.querySelectorAll("[data-qty]").forEach(function (inp) {
+          var q = Math.max(0, Math.min(999, parseInt(inp.value, 10) || 0));
+          if (q > 0) { orders[inp.getAttribute("data-qty")] = { qty: q, at: new Date().toISOString() }; n++; }
+        });
+        if (!n) { FS.toast({ th: "กรุณาระบุจำนวนอย่างน้อย 1 รายการ", en: "Enter a quantity for at least 1 item" }, true); return true; }
+        FS.store.set("supply-orders", orders);
+        FEED.unshift({ k: "alert", time: { th: "เมื่อสักครู่", en: "Just now" }, th: "สั่งซื้อวัสดุ " + n + " รายการแล้ว", en: "Ordered " + n + " supply item(s)" });
+        renderStock(); renderFeed();
+        toast(th ? "สั่งซื้อวัสดุ " + n + " รายการแล้ว" : n + " supply item(s) ordered");
+      }
+    });
+  }
+  FS.onSync = function () { location.reload(); };
+
+  /* ===================== Language ===================== */
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-th][data-en]").forEach(function (el) { el.innerHTML = el.getAttribute("data-" + lang); });
+    document.querySelectorAll("[data-aria-th]").forEach(function (el) { el.setAttribute("aria-label", el.getAttribute("data-aria-" + lang)); });
+    document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
+    renderAll();
+  }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      lang = b.getAttribute("data-lang");
+      try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+      applyLang();
+    });
+  });
+
+  /* ===================== Staff bottom nav ===================== */
+  document.querySelectorAll('.nav-item[data-nav]').forEach(function (el) {
+    if (el.tagName === "A" || el.tagName === "SPAN") return;
+    el.addEventListener("click", function () { toast(t("comingSoon")); });
+  });
+
+  /* ===================== Floating button: tuck away while scrolling ===================== */
+  (function () {
+    var fab = $("fabNew");
+    var scroller = $("content");
+    if (!fab || !scroller) return;
+    var timer = null;
+    function show() { fab.classList.remove("fab-tucked"); }
+    scroller.addEventListener("scroll", function () {
+      fab.classList.add("fab-tucked");
+      clearTimeout(timer);
+      timer = setTimeout(show, 450);
+    }, { passive: true });
+    fab.addEventListener("focus", show);
+  })();
+
+  applyLang();
+})();
+</script>
+<script>
+/* [Split] Clinic-only mockup bundle: the staff "ปฏิทิน / Calendar" nav (and any other link that
+   pointed at a patient-side page) stays inside /clinic/ and shows a bilingual toast instead. */
+(function () {
+  "use strict";
+  var timer = null;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest ? ev.target.closest("[data-clinic-note]") : null;
+    if (!a) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    var el = document.getElementById("toast"); if (!el) return;
+    el.textContent = lang() === "en" ? a.getAttribute("data-note-en") : a.getAttribute("data-note-th");
+    el.classList.remove("error"); el.classList.add("show");
+    clearTimeout(timer); timer = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }, true);
+})();
+</script>
+</body>
+</html>
