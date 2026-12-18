@@ -402,6 +402,14 @@
     .stage { flex-direction: row; gap: 40px; }
   }
 
+  /* Treatment Workspace entry (added with dental_treatment_workspace.html) */
+  .ws-entry { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: #fff; background: linear-gradient(135deg, var(--teal), var(--blue)); box-shadow: 0 6px 16px rgba(14,165,164,.28); }
+  .ws-entry .ws-ico { flex: 0 0 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.2); }
+  .ws-entry .ws-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .ws-entry b { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+  .ws-entry small { font-size: 12px; opacity: .92; }
+  .ws-entry .ws-go { font-size: 20px; line-height: 1; }
+  .ws-entry:focus-visible { outline: 3px solid #0b3b4a; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -448,6 +456,13 @@
             <a href="dental_admin_dashboard.html" class="role" id="adminLink" style="display:inline-block;margin-top:6px;color:inherit;text-decoration:underline;font-weight:600" data-th="ไปแดชบอร์ดผู้บริหาร ›" data-en="Open Admin Dashboard ›">ไปแดชบอร์ดผู้บริหาร ›</a>
           </div>
         </section>
+
+        <!-- Treatment Workspace entry -->
+        <a class="ws-entry" id="wsEntry" href="dental_treatment_workspace.html" aria-label="เปิดพื้นที่บันทึกการรักษา" data-aria-th="เปิดพื้นที่บันทึกการรักษา" data-aria-en="Open Treatment Workspace">
+          <span class="ws-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg></span>
+          <span class="ws-txt"><b data-th="พื้นที่รักษา / Treatment Workspace" data-en="Treatment Workspace">พื้นที่รักษา / Treatment Workspace</b><small data-th="บันทึกการรักษาของหมอ: ผังฟัน แผนการรักษา บันทึกทางคลินิก" data-en="Doctor's treatment records: tooth chart, plan, clinical notes">บันทึกการรักษาของหมอ: ผังฟัน แผนการรักษา บันทึกทางคลินิก</small></span>
+          <span class="ws-go" aria-hidden="true">&#8250;</span>
+        </a>
 
         <!-- KPIs -->
         <section class="kpis" aria-label="ตัวชี้วัดวันนี้" data-aria-th="ตัวชี้วัดวันนี้" data-aria-en="Today's key figures">
@@ -512,7 +527,7 @@
       </main>
 
       <!-- Floating staff action: New appointment -->
-      <a class="fab" id="fabNew" href="#" data-clinic-note="new" data-note-th="การสร้างนัดใหม่ทำในชุด mockup ฝั่งคนไข้ (หน้าจองนัด) นัดที่จองจะแสดงที่นี่" data-note-en="New appointments are made in the patient mockup (Booking Flow); bookings appear here." data-aria-th="สร้างนัดหมายใหม่" data-aria-en="Create a new appointment" aria-label="สร้างนัดหมายใหม่">
+      <a class="fab" id="fabNew" href="#" data-clinic-note="new" data-note-th="การสร้างนัดใหม่ทำในชุด mockup ฝั่งคนไข้ (หน้าจองนัด) นัดที่จองจะแสดงที่นี่" data-note-en="New appointments are made in the patient mockup (Booking Flow); bookings appear here." data-aria-th="สร้างนัดหมายใหม่" data-aria-en="Create a new appointment" aria-label="สร้างนัดหมายใหม่" data-aria-th="สร้างนัดหมายใหม่" data-aria-en="Create a new appointment" aria-label="สร้างนัดหมายใหม่">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span data-th="นัดใหม่" data-en="New">นัดใหม่</span>
       </a>
