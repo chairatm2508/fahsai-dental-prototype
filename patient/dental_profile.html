@@ -68,6 +68,8 @@
      (pointer: coarse) and (max-width: 1024px), and (display-mode: standalone), so wide phones,
      landscape phones, foldables, tablets and home-screen apps fill the viewport edge-to-edge
      (100dvh) with safe-area padding; desktop browsers still show the iPhone preview frame.
+  [Back Button v2] Prominent high-contrast back button (.fs-back-btn) on every page, including entry pages
+     (Landing, Staff Dashboard) and the Payment checkout sheet header.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -426,6 +428,21 @@
   .back-btn:hover { background: var(--teal-light, #e0f7f6); border-color: var(--teal); }
   .back-btn:active { transform: scale(.96); }
   .back-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 12px; }
+
+  /* ---------- [Back Button v2] high-contrast back button on every page ---------- */
+  .back-btn.fs-back-btn, .fs-back-btn {
+    flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; padding: 0; cursor: pointer;
+    display: grid; place-items: center; color: #0f766e;
+    background: #e6f7f7; border: 1.5px solid #0ea5a4;
+    box-shadow: 0 2px 6px rgba(14,165,164,.22);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .back-btn.fs-back-btn:hover, .fs-back-btn:hover { background: #ccf0ef; border-color: #0b7f7e; }
+  .back-btn.fs-back-btn:active, .fs-back-btn:active { transform: scale(.94); }
+  .fs-back-btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .fs-back-btn svg { stroke-width: 2.4; }
+  .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
+  .pv-head .fs-back-btn { margin-right: 2px; }
 </style>
 </head>
 <body>
@@ -445,7 +462,7 @@
       <!-- Header -->
       <header class="app-header">
         <div class="header-left">
-        <button type="button" class="back-btn" id="pageBackBtn" data-back-fallback="dental_patient_home.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back">
+        <button type="button" class="back-btn fs-back-btn" id="pageBackBtn" data-back-fallback="dental_patient_home.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
         </button>
         <div class="brand">

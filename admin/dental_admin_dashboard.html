@@ -71,6 +71,8 @@
   [Payment Config] Added the owner card "ตั้งค่าช่องทางรับชำระเงิน / Payment Methods" (toggles PromptPay QR,
      Credit Card + 0% installment sub-toggle, Debit Card, Cash at Clinic; default all ON; at least 1 stays ON),
      persisted in localStorage smilewell-payment-config and read by the patient Payment page.
+  [Back Button v2] Prominent high-contrast back button (.fs-back-btn) on every page, including entry pages
+     (Landing, Staff Dashboard) and the Payment checkout sheet header.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -452,6 +454,21 @@
   .pmc-sw[aria-checked="true"]::after { transform: translateX(19px); }
   .pmc-sw:disabled { opacity: .45; cursor: not-allowed; }
   .pmc-row.off .pmc-txt b { color: var(--muted); }
+
+  /* ---------- [Back Button v2] high-contrast back button on every page ---------- */
+  .back-btn.fs-back-btn, .fs-back-btn {
+    flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; padding: 0; cursor: pointer;
+    display: grid; place-items: center; color: #0f766e;
+    background: #e6f7f7; border: 1.5px solid #0ea5a4;
+    box-shadow: 0 2px 6px rgba(14,165,164,.22);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .back-btn.fs-back-btn:hover, .fs-back-btn:hover { background: #ccf0ef; border-color: #0b7f7e; }
+  .back-btn.fs-back-btn:active, .fs-back-btn:active { transform: scale(.94); }
+  .fs-back-btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .fs-back-btn svg { stroke-width: 2.4; }
+  .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
+  .pv-head .fs-back-btn { margin-right: 2px; }
 </style>
 <body>
 <div class="stage">
@@ -470,7 +487,7 @@
       <!-- Header -->
       <header class="app-header">
         <div class="header-left">
-        <button type="button" class="back-btn" id="pageBackBtn" data-back-fallback="../clinic/dental_staff_dashboard.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back">
+        <button type="button" class="back-btn fs-back-btn" id="pageBackBtn" data-back-fallback="../clinic/dental_staff_dashboard.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
         </button>
         <div class="brand">

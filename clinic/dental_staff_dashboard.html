@@ -62,6 +62,8 @@
      (pointer: coarse) and (max-width: 1024px), and (display-mode: standalone), so wide phones,
      landscape phones, foldables, tablets and home-screen apps fill the viewport edge-to-edge
      (100dvh) with safe-area padding; desktop browsers still show the iPhone preview frame.
+  [Back Button v2] Prominent high-contrast back button (.fs-back-btn) on every page, including entry pages
+     (Landing, Staff Dashboard) and the Payment checkout sheet header.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -427,6 +429,21 @@
   .ws-entry small { font-size: 12px; opacity: .92; }
   .ws-entry .ws-go { font-size: 20px; line-height: 1; }
   .ws-entry:focus-visible { outline: 3px solid #0b3b4a; outline-offset: 2px; }
+
+  /* ---------- [Back Button v2] high-contrast back button on every page ---------- */
+  .back-btn.fs-back-btn, .fs-back-btn {
+    flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; padding: 0; cursor: pointer;
+    display: grid; place-items: center; color: #0f766e;
+    background: #e6f7f7; border: 1.5px solid #0ea5a4;
+    box-shadow: 0 2px 6px rgba(14,165,164,.22);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .back-btn.fs-back-btn:hover, .fs-back-btn:hover { background: #ccf0ef; border-color: #0b7f7e; }
+  .back-btn.fs-back-btn:active, .fs-back-btn:active { transform: scale(.94); }
+  .fs-back-btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .fs-back-btn svg { stroke-width: 2.4; }
+  .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
+  .pv-head .fs-back-btn { margin-right: 2px; }
 </style>
 </head>
 <body>
@@ -445,7 +462,8 @@
 
       <!-- Header -->
       <header class="app-header">
-        <div class="brand">
+        <button type="button" class="back-btn fs-back-btn" id="pageBackBtn" data-back-home="staff" data-back-fallback="" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+                <div class="brand">
           <div class="brand-logo" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
           </div>
@@ -1822,6 +1840,47 @@
     el.classList.remove("error"); el.classList.add("show");
     clearTimeout(timer); timer = setTimeout(function () { el.classList.remove("show"); }, 2600);
   }, true);
+})();
+</script>
+
+<script>
+/* [Back Button v2] Entry-page back button: same-folder history.back() when available; otherwise
+   root Staff Dashboard opens dental_landing.html, and Landing / clinic Staff Dashboard show a bilingual toast. */
+(function () {
+  "use strict";
+  var btn = document.getElementById("pageBackBtn");
+  if (!btn) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function sync() { var t = lang() === "en" ? "Back" : "ย้อนกลับ"; btn.setAttribute("aria-label", t); btn.setAttribute("title", t); }
+  sync();
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(sync, 0); }); });
+  function dirOf(p) { return p.replace(/[^\/]*$/, ""); }
+  function canGoBack() {
+    if (!(window.history.length > 1) || !document.referrer) return false;
+    try { var ref = new URL(document.referrer); return ref.origin === location.origin && dirOf(ref.pathname) === dirOf(location.pathname); } catch (e) { return false; }
+  }
+  var tt = null;
+  function toast(th, en) {
+    var el = document.getElementById("toast"); if (!el) return;
+    el.textContent = lang() === "en" ? en : th; el.classList.remove("error"); el.classList.add("show");
+    clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+  btn.addEventListener("click", function () {
+    var home = btn.getAttribute("data-back-home");
+    var fb = btn.getAttribute("data-back-fallback");
+    if (home === "staff" && fb) {
+      if (canGoBack()) window.history.back(); else window.location.href = fb;
+      return;
+    }
+    if (canGoBack()) { window.history.back(); return; }
+    if (home === "landing") {
+      var c = document.getElementById("content"); if (c) c.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      toast("คุณอยู่ที่หน้าแรกแล้ว", "You are on the home page");
+    } else {
+      toast("คุณอยู่ที่หน้าหลักคลินิกแล้ว", "You are on the Clinic Home");
+    }
+  });
 })();
 </script>
 </body>
