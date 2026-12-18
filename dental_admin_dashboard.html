@@ -61,6 +61,9 @@
      (pointer: coarse) and (max-width: 1024px), and (display-mode: standalone), so wide phones,
      landscape phones, foldables, tablets and home-screen apps fill the viewport edge-to-edge
      (100dvh) with safe-area padding; desktop browsers still show the iPhone preview frame.
+  [Payment Config] Added the owner card "ตั้งค่าช่องทางรับชำระเงิน / Payment Methods" (toggles PromptPay QR,
+     Credit Card + 0% installment sub-toggle, Debit Card, Cash at Clinic; default all ON; at least 1 stays ON),
+     persisted in localStorage smilewell-payment-config and read by the patient Payment page.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -424,6 +427,24 @@
   .back-btn:hover { background: var(--teal-light, #e0f7f6); border-color: var(--teal); }
   .back-btn:active { transform: scale(.96); }
   .back-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 12px; }
+
+  /* ---------- [Payment Config] owner payment method toggles ---------- */
+  .pmc-sub { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .pmc-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .pmc-row.sub { padding: 8px 0 10px 18px; border-top: 1px dashed var(--line); }
+  .pmc-ico { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--teal-light); color: var(--teal-dark); }
+  .pmc-row.sub .pmc-ico { flex-basis: 28px; width: 28px; height: 28px; background: var(--blue-light); color: var(--blue); }
+  .pmc-txt { flex: 1 1 auto; min-width: 0; }
+  .pmc-txt b { display: block; font-family: var(--font-head); font-size: 14px; font-weight: 600; }
+  .pmc-txt small { display: block; font-size: 11.5px; color: var(--muted); }
+  .pmc-state { font-size: 11px; font-weight: 700; font-family: var(--font-head); border-radius: 999px; padding: 2px 8px; background: #dcfce7; color: #15803d; }
+  .pmc-state.off { background: #f1f5f9; color: #64748b; }
+  .pmc-sw { flex: 0 0 auto; position: relative; width: 46px; height: 27px; border-radius: 999px; border: 0; background: #cbd5e1; cursor: pointer; transition: background .18s; padding: 0; }
+  .pmc-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .18s; }
+  .pmc-sw[aria-checked="true"] { background: var(--teal); }
+  .pmc-sw[aria-checked="true"]::after { transform: translateX(19px); }
+  .pmc-sw:disabled { opacity: .45; cursor: not-allowed; }
+  .pmc-row.off .pmc-txt b { color: var(--muted); }
 </style>
 <body>
 <div class="stage">
@@ -547,6 +568,19 @@
             <ul class="inv" id="invList"></ul>
             <div class="inv-total"><span data-th="ยอดค้างชำระรวม" data-en="Total outstanding">ยอดค้างชำระรวม</span><b id="invTotal"></b></div>
             <a class="link-btn" href="dental_payment.html" data-th="ดูหน้าการชำระเงิน" data-en="Open Payment page">ดูหน้าการชำระเงิน</a>
+          </div>
+        </section>
+
+
+        <!-- [Payment Config] Payment methods accepted by the clinic -->
+        <section class="block" aria-labelledby="pmcTitle" id="pmcSection">
+          <div class="section-head">
+            <h2 id="pmcTitle" data-th="ตั้งค่าช่องทางรับชำระเงิน" data-en="Payment Methods">ตั้งค่าช่องทางรับชำระเงิน</h2>
+            <span class="count" id="pmcCount"></span>
+          </div>
+          <div class="panel pmc-panel">
+            <p class="pmc-sub" data-th="เลือกช่องทางที่คลินิกรับชำระ หน้าชำระเงินฝั่งคนไข้จะแสดงเฉพาะช่องทางที่เปิดไว้ (ต้องเปิดอย่างน้อย 1 ช่องทาง)" data-en="Choose which methods the clinic accepts. The patient Payment page shows only enabled methods (at least 1 must stay on).">เลือกช่องทางที่คลินิกรับชำระ หน้าชำระเงินฝั่งคนไข้จะแสดงเฉพาะช่องทางที่เปิดไว้ (ต้องเปิดอย่างน้อย 1 ช่องทาง)</p>
+            <div id="pmcList"></div>
           </div>
         </section>
 
@@ -1968,6 +2002,70 @@
     if (canGoBack()) window.history.back();
     else window.location.href = btn.getAttribute("data-back-fallback");
   });
+})();
+</script>
+
+<script>
+/* [Payment Config] Owner toggles for accepted payment methods, stored in smilewell-payment-config.
+   Read by dental_payment.html (root and /patient/). At least one method must stay ON. */
+(function () {
+  "use strict";
+  var list = document.getElementById("pmcList");
+  if (!list) return;
+  var KEY = "smilewell-payment-config";
+  var DEF = { promptpay: true, credit: true, installment: true, debit: true, cash: true };
+  var ITEMS = [
+    { k: "promptpay", th: "พร้อมเพย์ QR Code", en: "PromptPay QR Code", dth: "สแกนจ่ายผ่านแอปธนาคาร", den: "Scan to pay with a banking app", ico: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 14h2M14 19h2"/>' },
+    { k: "credit", th: "บัตรเครดิต", en: "Credit Card", dth: "VISA · Mastercard · JCB", den: "VISA · Mastercard · JCB", ico: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 9.5h20M5.5 15h5"/>' },
+    { k: "installment", sub: true, th: "ผ่อน 0% (3 / 6 เดือน)", en: "0% Installment (3 / 6 mo)", dth: "แสดงตัวเลือกผ่อนใต้บัตรเครดิต", den: "Shows installment options under Credit Card", ico: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l10-6"/><circle cx="8.5" cy="9.5" r="1.2"/><circle cx="15.5" cy="14.5" r="1.2"/>' },
+    { k: "debit", th: "บัตรเดบิต", en: "Debit Card", dth: "ตัดบัญชีธนาคารทันที", den: "Instant bank account debit", ico: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 9.5h20"/><path d="M14.5 15.5l1.8 1.8 3.2-3.4"/>' },
+    { k: "cash", th: "เงินสดหน้าเคาน์เตอร์", en: "Cash at Clinic", dth: "คนไข้รับใบแจ้งชำระแล้วนำมาจ่ายที่คลินิก", den: "Patient gets a pay-at-counter voucher", ico: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>' }
+  ];
+  var MAIN = ["promptpay", "credit", "debit", "cash"];
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function cfg() {
+    var c = {}; for (var k in DEF) c[k] = DEF[k];
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) for (var j in DEF) if (typeof s[j] === "boolean") c[j] = s[j]; } catch (e) {}
+    if (!MAIN.some(function (k) { return c[k]; })) c.promptpay = true;
+    return c;
+  }
+  function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
+  function toastMsg(th, en, err) {
+    var el = document.getElementById("toast"); if (!el) return;
+    el.textContent = lang() === "en" ? en : th; el.classList.toggle("error", !!err); el.classList.add("show");
+    clearTimeout(toastMsg.t); toastMsg.t = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+  function render() {
+    var c = cfg(), l = lang();
+    list.innerHTML = ITEMS.map(function (it) {
+      var on = !!c[it.k];
+      var dis = it.k === "installment" && !c.credit;
+      var name = l === "en" ? it.en : it.th;
+      return '<div class="pmc-row' + (it.sub ? " sub" : "") + (on && !dis ? "" : " off") + '">' +
+        '<span class="pmc-ico" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + it.ico + "</svg></span>" +
+        '<span class="pmc-txt"><b>' + name + "</b><small>" + (l === "en" ? it.den : it.dth) + "</small></span>" +
+        '<span class="pmc-state' + (on && !dis ? "" : " off") + '">' + (on && !dis ? (l === "en" ? "ON" : "เปิด") : (l === "en" ? "OFF" : "ปิด")) + "</span>" +
+        '<button type="button" class="pmc-sw" role="switch" data-pmc="' + it.k + '" aria-checked="' + (on && !dis) + '"' + (dis ? " disabled" : "") + ' aria-label="' + name + '"></button></div>';
+    }).join("");
+    var n = MAIN.filter(function (k) { return c[k]; }).length;
+    var cnt = document.getElementById("pmcCount");
+    if (cnt) cnt.textContent = l === "en" ? n + " of 4 enabled" : "เปิด " + n + " จาก 4 ช่องทาง";
+  }
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pmc]"); if (!b || b.disabled) return;
+    var k = b.getAttribute("data-pmc"), c = cfg();
+    if (MAIN.indexOf(k) >= 0 && c[k] && MAIN.filter(function (m) { return c[m]; }).length === 1) {
+      toastMsg("ต้องเปิดช่องทางรับชำระเงินไว้อย่างน้อย 1 ช่องทาง", "At least 1 payment method must stay enabled", true);
+      return;
+    }
+    c[k] = !c[k];
+    save(c); render();
+    var it = ITEMS.filter(function (x) { return x.k === k; })[0];
+    toastMsg((c[k] ? "เปิด " : "ปิด ") + it.th + " แล้ว", (c[k] ? "Enabled " : "Disabled ") + it.en);
+  });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(render, 0); }); });
+  window.addEventListener("storage", function (e) { if (!e.key || e.key === KEY || e.key === "smilewell-lang") render(); });
+  render();
 })();
 </script>
 </body>
