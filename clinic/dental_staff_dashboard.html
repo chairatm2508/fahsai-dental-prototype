@@ -465,6 +465,15 @@
   .invx-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; text-decoration: none; font-family: var(--font-head); font-weight: 600; font-size: 14px; }
   .invx-chip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid #0ea5a4; background: #e6f7f7; color: #0f766e; border-radius: 999px; padding: 6px 10px; font-family: var(--font-head); font-weight: 600; font-size: 12px; text-decoration: none; white-space: nowrap; }
   .ws-title .ws-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+  /* ---------- [NHSO] entry points ---------- */
+  .nhx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+  .nhx-pair .invx-card { margin: 0; flex-direction: column; align-items: flex-start; gap: 7px; padding: 11px; position: relative; }
+  .nhx-pair .invx-go { display: none; }
+  .nhx-pair .invx-txt b { font-size: 13.5px; }
+  .nhx-pair .invx-badge { font-size: 11px; padding: 3px 8px; }
+  .nhx-card { border-color: #a7c8fb !important; }
+  .nhx-badge { background: #dbeafe !important; color: #1d4ed8 !important; }
 </style>
 </head>
 <body>
@@ -531,11 +540,15 @@
 
 
         <!-- [Inventory] Medicine & Supplies Stock quick access -->
+        <!-- [NHSO] paired with stock card -->
+        <div class="nhx-pair">
         <a class="invx-card" id="staffInventoryCard" href="dental_inventory.html">
           <span class="invx-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>
           <span class="invx-txt"><b data-th="สต็อกยา &amp; วัสดุอุปกรณ์" data-en="Medicine &amp; Supplies Stock">สต็อกยา &amp; วัสดุอุปกรณ์</b><small data-invx-sub>ใกล้หมด 3 · ใกล้หมดอายุ 1</small></span>
           <span class="invx-badge" data-invx-badge>แจ้งเตือน 4</span><span class="invx-go" aria-hidden="true">&#8250;</span>
         </a>
+        <a class="invx-card nhx-card" id="staffNhsoCard" href="dental_nhso_check.html"><span class="invx-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="invx-txt"><b data-th="เช็กสิทธิ์ สปสช. ทันที" data-en="NHSO Eligibility Check">เช็กสิทธิ์ สปสช. ทันที</b><small data-th="บัตรทอง · ประกันสังคม · ข้าราชการ" data-en="UCS · SSS · CSMBS">บัตรทอง · ประกันสังคม · ข้าราชการ</small></span><span class="invx-badge nhx-badge" data-nhx-count>ตรวจแล้ว 2 ราย</span></a>
+        </div>
 
         <!-- KPIs -->
         <section class="kpis" aria-label="ตัวชี้วัดวันนี้" data-aria-th="ตัวชี้วัดวันนี้" data-aria-en="Today's key figures">
@@ -1951,6 +1964,48 @@
   window.addEventListener("storage", render);
   window.addEventListener("pageshow", render);
   render();
+})();
+</script>
+
+<script>
+/* [NHSO] entry-point live data from localStorage "smilewell-nhso" */
+(function () {
+  "use strict";
+  var KEY = "smilewell-nhso";
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function data() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var log;
+    if (s && Array.isArray(s.log)) log = s.log;
+    else { var a = new Date(); a.setHours(9, 12, 0, 0); var b = new Date(); b.setHours(8, 45, 0, 0); log = [{ at: a.toISOString() }, { at: b.toISOString() }]; }
+    var today = log.filter(function (e) { return new Date(e.at) >= t; });
+    return { n: today.length, verified: today.filter(function (e) { return e.result !== "quota"; }).length, authen: today.filter(function (e) { return !!e.authen; }).length, cfg: (s && s.config) || { hcode: "41258", mode: "sandbox" }, active: s && s.active };
+  }
+  function upd() {
+    var d = data();
+    document.querySelectorAll("[data-nhx-count]").forEach(function (el) { el.textContent = tx("ตรวจแล้ว " + d.n + " ราย", d.n + " checked"); });
+    document.querySelectorAll("[data-nhx-verified]").forEach(function (el) { el.textContent = String(d.verified); });
+    document.querySelectorAll("[data-nhx-total]").forEach(function (el) { el.textContent = String(d.n); });
+    document.querySelectorAll("[data-nhx-authen]").forEach(function (el) { el.textContent = String(d.authen); });
+    document.querySelectorAll("[data-nhx-hcode]").forEach(function (el) { el.textContent = d.cfg.hcode || "41258"; });
+    document.querySelectorAll("[data-nhx-mode]").forEach(function (el) { var p = d.cfg.mode === "production"; el.textContent = p ? tx("เชื่อมต่อ Production", "Production Connected") : tx("เชื่อมต่อ Sandbox", "Sandbox Connected"); });
+    var pill = document.getElementById("wsNhsoPill");
+    if (pill) {
+      var a = d.active, txt;
+      if (a) {
+        var nm = lang() === "en" ? a.shortEn : a.shortTh, q = lang() === "en" ? a.quotaEn : a.quotaTh;
+        txt = a.authen ? tx("สปสช. ", "NHSO ") + nm + " · Authen " + a.authen : tx("สปสช. ", "NHSO ") + nm + " · " + q;
+        if (!a.authen && a.scheme === "ucs") txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+        pill.classList.toggle("self", a.scheme === "self");
+      } else txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+      pill.querySelector("[data-nhx-pill]").textContent = txt;
+    }
+  }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(upd, 0); }); });
+  window.addEventListener("storage", upd); window.addEventListener("pageshow", upd);
+  upd();
 })();
 </script>
 </body>

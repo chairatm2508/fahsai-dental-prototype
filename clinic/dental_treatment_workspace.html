@@ -467,6 +467,12 @@
   .invx-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; text-decoration: none; font-family: var(--font-head); font-weight: 600; font-size: 14px; }
   .invx-chip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid #0ea5a4; background: #e6f7f7; color: #0f766e; border-radius: 999px; padding: 6px 10px; font-family: var(--font-head); font-weight: 600; font-size: 12px; text-decoration: none; white-space: nowrap; }
   .ws-title .ws-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+  /* ---------- [NHSO] status pill ---------- */
+  .nhx-pill { display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 12px; padding: 6px 11px; border-radius: 999px; border: 1.5px solid #6ee7b7; background: #ecfdf5; color: #065f46; font-family: var(--font-head); font-weight: 600; font-size: 12px; text-decoration: none; max-width: 100%; }
+  .nhx-pill .d { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex: 0 0 auto; }
+  .nhx-pill.self { border-color: #fcd34d; background: #fffbeb; color: #92400e; } .nhx-pill.self .d { background: #f59e0b; }
+  .nhx-pill .go { opacity: .7; }
 </style>
 </head>
 <body>
@@ -520,6 +526,9 @@
           </div>
           <button type="button" class="pat-switch" id="patSwitch" aria-haspopup="dialog" aria-label="เปลี่ยนผู้ป่วย" data-aria-th="เปลี่ยนผู้ป่วย" data-aria-en="Switch patient"><span data-th="เปลี่ยน" data-en="Switch">เปลี่ยน</span> ▾</button>
         </section>
+
+        <!-- [NHSO] live eligibility status pill -->
+        <a class="nhx-pill" id="wsNhsoPill" href="dental_nhso_check.html"><span class="d" aria-hidden="true"></span><span data-nhx-pill>สปสช. บัตรทอง · เหลือ 2/3 ครั้ง</span><span class="go" aria-hidden="true">›</span></a>
 
         <!-- Drug allergy alert banner -->
         <div id="wsAllergyBar"></div>
@@ -2094,6 +2103,48 @@
   window.addEventListener("storage", render);
   window.addEventListener("pageshow", render);
   render();
+})();
+</script>
+
+<script>
+/* [NHSO] entry-point live data from localStorage "smilewell-nhso" */
+(function () {
+  "use strict";
+  var KEY = "smilewell-nhso";
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function data() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var log;
+    if (s && Array.isArray(s.log)) log = s.log;
+    else { var a = new Date(); a.setHours(9, 12, 0, 0); var b = new Date(); b.setHours(8, 45, 0, 0); log = [{ at: a.toISOString() }, { at: b.toISOString() }]; }
+    var today = log.filter(function (e) { return new Date(e.at) >= t; });
+    return { n: today.length, verified: today.filter(function (e) { return e.result !== "quota"; }).length, authen: today.filter(function (e) { return !!e.authen; }).length, cfg: (s && s.config) || { hcode: "41258", mode: "sandbox" }, active: s && s.active };
+  }
+  function upd() {
+    var d = data();
+    document.querySelectorAll("[data-nhx-count]").forEach(function (el) { el.textContent = tx("ตรวจแล้ว " + d.n + " ราย", d.n + " checked"); });
+    document.querySelectorAll("[data-nhx-verified]").forEach(function (el) { el.textContent = String(d.verified); });
+    document.querySelectorAll("[data-nhx-total]").forEach(function (el) { el.textContent = String(d.n); });
+    document.querySelectorAll("[data-nhx-authen]").forEach(function (el) { el.textContent = String(d.authen); });
+    document.querySelectorAll("[data-nhx-hcode]").forEach(function (el) { el.textContent = d.cfg.hcode || "41258"; });
+    document.querySelectorAll("[data-nhx-mode]").forEach(function (el) { var p = d.cfg.mode === "production"; el.textContent = p ? tx("เชื่อมต่อ Production", "Production Connected") : tx("เชื่อมต่อ Sandbox", "Sandbox Connected"); });
+    var pill = document.getElementById("wsNhsoPill");
+    if (pill) {
+      var a = d.active, txt;
+      if (a) {
+        var nm = lang() === "en" ? a.shortEn : a.shortTh, q = lang() === "en" ? a.quotaEn : a.quotaTh;
+        txt = a.authen ? tx("สปสช. ", "NHSO ") + nm + " · Authen " + a.authen : tx("สปสช. ", "NHSO ") + nm + " · " + q;
+        if (!a.authen && a.scheme === "ucs") txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+        pill.classList.toggle("self", a.scheme === "self");
+      } else txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+      pill.querySelector("[data-nhx-pill]").textContent = txt;
+    }
+  }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(upd, 0); }); });
+  window.addEventListener("storage", upd); window.addEventListener("pageshow", upd);
+  upd();
 })();
 </script>
 </body>

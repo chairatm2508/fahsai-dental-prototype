@@ -660,6 +660,22 @@
           </div>
         </section>
 
+        <!-- [NHSO] NHSO Integration -->
+        <section class="block" aria-labelledby="nhxTitle" id="nhxSection">
+          <div class="section-head">
+            <h2 id="nhxTitle" data-th="เชื่อมต่อระบบ สปสช. (NHSO)" data-en="NHSO Integration">เชื่อมต่อระบบ สปสช. (NHSO)</h2>
+            <span class="count invx-badge ok" data-nhx-mode>เชื่อมต่อ Sandbox</span>
+          </div>
+          <div class="invx-admin">
+            <div class="invx-stats">
+              <div class="val"><b data-nhx-hcode>41258</b><small data-th="รหัสหน่วยบริการ (H-Code)" data-en="Clinic H-Code">รหัสหน่วยบริการ (H-Code)</small></div>
+              <div><b data-nhx-verified>2</b><small data-th="ตรวจสิทธิ์ผ่านวันนี้" data-en="Verified today">ตรวจสิทธิ์ผ่านวันนี้</small></div>
+              <div><b data-nhx-authen>1</b><small data-th="ออก Authen Code" data-en="Authen Codes">ออก Authen Code</small></div>
+            </div>
+            <a class="invx-open" id="adminNhsoLink" href="dental_nhso_check.html" data-th="เปิดระบบเช็กสิทธิ์ สปสช. →" data-en="Open NHSO Eligibility Check →">เปิดระบบเช็กสิทธิ์ สปสช. →</a>
+          </div>
+        </section>
+
         <!-- Low stock -->
         <section class="block" aria-labelledby="stockTitle">
           <div class="section-head">
@@ -2184,6 +2200,48 @@
   window.addEventListener("storage", render);
   window.addEventListener("pageshow", render);
   render();
+})();
+</script>
+
+<script>
+/* [NHSO] entry-point live data from localStorage "smilewell-nhso" */
+(function () {
+  "use strict";
+  var KEY = "smilewell-nhso";
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function data() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var log;
+    if (s && Array.isArray(s.log)) log = s.log;
+    else { var a = new Date(); a.setHours(9, 12, 0, 0); var b = new Date(); b.setHours(8, 45, 0, 0); log = [{ at: a.toISOString() }, { at: b.toISOString() }]; }
+    var today = log.filter(function (e) { return new Date(e.at) >= t; });
+    return { n: today.length, verified: today.filter(function (e) { return e.result !== "quota"; }).length, authen: today.filter(function (e) { return !!e.authen; }).length, cfg: (s && s.config) || { hcode: "41258", mode: "sandbox" }, active: s && s.active };
+  }
+  function upd() {
+    var d = data();
+    document.querySelectorAll("[data-nhx-count]").forEach(function (el) { el.textContent = tx("ตรวจแล้ว " + d.n + " ราย", d.n + " checked"); });
+    document.querySelectorAll("[data-nhx-verified]").forEach(function (el) { el.textContent = String(d.verified); });
+    document.querySelectorAll("[data-nhx-total]").forEach(function (el) { el.textContent = String(d.n); });
+    document.querySelectorAll("[data-nhx-authen]").forEach(function (el) { el.textContent = String(d.authen); });
+    document.querySelectorAll("[data-nhx-hcode]").forEach(function (el) { el.textContent = d.cfg.hcode || "41258"; });
+    document.querySelectorAll("[data-nhx-mode]").forEach(function (el) { var p = d.cfg.mode === "production"; el.textContent = p ? tx("เชื่อมต่อ Production", "Production Connected") : tx("เชื่อมต่อ Sandbox", "Sandbox Connected"); });
+    var pill = document.getElementById("wsNhsoPill");
+    if (pill) {
+      var a = d.active, txt;
+      if (a) {
+        var nm = lang() === "en" ? a.shortEn : a.shortTh, q = lang() === "en" ? a.quotaEn : a.quotaTh;
+        txt = a.authen ? tx("สปสช. ", "NHSO ") + nm + " · Authen " + a.authen : tx("สปสช. ", "NHSO ") + nm + " · " + q;
+        if (!a.authen && a.scheme === "ucs") txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+        pill.classList.toggle("self", a.scheme === "self");
+      } else txt = tx("สปสช. บัตรทอง · เหลือ 2/3 ครั้ง", "NHSO UCS · 2/3 left");
+      pill.querySelector("[data-nhx-pill]").textContent = txt;
+    }
+  }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(upd, 0); }); });
+  window.addEventListener("storage", upd); window.addEventListener("pageshow", upd);
+  upd();
 })();
 </script>
 </body>
