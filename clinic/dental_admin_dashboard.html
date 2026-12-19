@@ -70,6 +70,8 @@
      persisted in localStorage smilewell-payment-config and read by the patient Payment page.
   [Back Button v2] Prominent high-contrast back button (.fs-back-btn) on every page, including entry pages
      (Landing, Staff Dashboard) and the Payment checkout sheet header.
+  [Inventory] Added entry to the Medicine & Medical Supplies Stock page (dental_inventory.html) with live
+     low-stock / expiring badges read from localStorage smilewell-inventory.
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -466,6 +468,25 @@
   .fs-back-btn svg { stroke-width: 2.4; }
   .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
   .pv-head .fs-back-btn { margin-right: 2px; }
+
+  /* ---------- [Inventory] entry cards ---------- */
+  .invx-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); background: var(--card); border: 1.5px solid #b9e6e5; border-radius: 16px; box-shadow: var(--shadow); padding: 12px; margin: 0 0 14px; }
+  .invx-ico { flex: 0 0 42px; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff; }
+  .invx-txt { flex: 1 1 auto; min-width: 0; }
+  .invx-txt b { display: block; font-family: var(--font-head); font-size: 14.5px; line-height: 1.3; }
+  .invx-txt small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .invx-badge { flex: 0 0 auto; font-family: var(--font-head); font-weight: 700; font-size: 11.5px; border-radius: 999px; padding: 4px 9px; background: #fef3c7; color: #92600a; white-space: nowrap; }
+  .invx-badge.ok { background: #dcfce7; color: #15803d; }
+  .invx-go { color: var(--teal-dark); font-size: 22px; line-height: 1; }
+  .invx-admin { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; }
+  .invx-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  .invx-stats div { background: var(--bg); border-radius: 12px; padding: 8px 6px; text-align: center; }
+  .invx-stats b { display: block; font-family: var(--font-head); font-size: 17px; color: var(--text); }
+  .invx-stats div.low b { color: #b45309; } .invx-stats div.exp b { color: #b91c1c; } .invx-stats div.val b { color: var(--teal-dark); font-size: 15px; }
+  .invx-stats small { font-size: 11px; color: var(--muted); }
+  .invx-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; text-decoration: none; font-family: var(--font-head); font-weight: 600; font-size: 14px; }
+  .invx-chip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid #0ea5a4; background: #e6f7f7; color: #0f766e; border-radius: 999px; padding: 6px 10px; font-family: var(--font-head); font-weight: 600; font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .ws-title .ws-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 </style>
 <body>
 <div class="stage">
@@ -620,6 +641,23 @@
             <span class="count" id="staffCount"></span>
           </div>
           <div class="panel"><ul class="staff" id="staffList"></ul></div>
+        </section>
+
+
+        <!-- [Inventory] Medicine & Medical Supplies Stock management -->
+        <section class="block" aria-labelledby="invxTitle" id="invxSection">
+          <div class="section-head">
+            <h2 id="invxTitle" data-th="ระบบสต็อกยา &amp; วัสดุอุปกรณ์การแพทย์" data-en="Medicine &amp; Medical Supplies Stock">ระบบสต็อกยา &amp; วัสดุอุปกรณ์การแพทย์</h2>
+            <span class="count invx-badge" data-invx-badge>แจ้งเตือน 4</span>
+          </div>
+          <div class="invx-admin">
+            <div class="invx-stats">
+              <div class="low"><b data-invx="low">3</b><small data-th="ใกล้หมด" data-en="Low stock">ใกล้หมด</small></div>
+              <div class="exp"><b data-invx="exp">1</b><small data-th="ใกล้หมดอายุ" data-en="Expiring ≤30d">ใกล้หมดอายุ</small></div>
+              <div class="val"><b data-invx="val">฿0</b><small data-th="มูลค่าสต็อก" data-en="Stock value">มูลค่าสต็อก</small></div>
+            </div>
+            <a class="invx-open" id="adminInventoryLink" href="dental_inventory.html" data-th="เปิดระบบสต็อก →" data-en="Open Stock System →">เปิดระบบสต็อก →</a>
+          </div>
         </section>
 
         <!-- Low stock -->
@@ -2104,6 +2142,47 @@
   });
   document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(render, 0); }); });
   window.addEventListener("storage", function (e) { if (!e.key || e.key === KEY || e.key === "smilewell-lang") render(); });
+  render();
+})();
+</script>
+
+<script>
+/* [Inventory] Live stock badges from localStorage "smilewell-inventory" (defaults to the seeded demo data if not visited yet). */
+(function () {
+  "use strict";
+  var SEED = [[120,30,"2027-08-15"],[85,25,"2027-05-20"],[14,20,"2027-03-10"],[28,15,"2027-06-30"],[3,6,"2027-09-01"],[9,5,"2027-01-08"],[11,6,"2027-04-12"],[4,10,"2028-01-01"],[18,8,"2028-06-01"],[4,2,""]];
+  function items() {
+    try { var s = JSON.parse(localStorage.getItem("smilewell-inventory") || "null"); if (s && Array.isArray(s.items)) return s.items; } catch (e) {}
+    return SEED.map(function (x) { return { qty: x[0], min: x[1], exp: x[2], cost: 0 }; });
+  }
+  function seeded() { try { var s = JSON.parse(localStorage.getItem("smilewell-inventory") || "null"); return !(s && Array.isArray(s.items)); } catch (e) { return true; } }
+  var SEEDCOST = [45,38,65,120,1450,290,340,185,260,3200];
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function stats() {
+    var its = items(), today = new Date(); today.setHours(0,0,0,0);
+    var low = 0, exp = 0, val = 0, isSeed = seeded();
+    its.forEach(function (it, i) {
+      if (it.qty <= it.min) low++;
+      if (it.exp) { var p = it.exp.split("-").map(Number); if (Math.round((new Date(p[0], p[1]-1, p[2]) - today) / 86400000) <= 30) exp++; }
+      val += it.qty * (isSeed ? SEEDCOST[i] || 0 : (it.cost || 0));
+    });
+    return { total: its.length, low: low, exp: exp, val: val };
+  }
+  function render() {
+    var s = stats(), l = lang(), n = s.low + s.exp;
+    document.querySelectorAll("[data-invx-badge]").forEach(function (el) {
+      el.textContent = n ? (l === "en" ? n + " alerts" : "แจ้งเตือน " + n) : (l === "en" ? "Stock OK" : "สต็อกปกติ");
+      el.classList.toggle("ok", !n);
+    });
+    document.querySelectorAll("[data-invx-sub]").forEach(function (el) {
+      el.textContent = l === "en" ? s.low + " low stock · " + s.exp + " expiring ≤30d" : "ใกล้หมด " + s.low + " · ใกล้หมดอายุ " + s.exp;
+    });
+    var set = function (k, v) { document.querySelectorAll('[data-invx="' + k + '"]').forEach(function (el) { el.textContent = v; }); };
+    set("low", s.low); set("exp", s.exp); set("val", "฿" + Math.round(s.val).toLocaleString("en-US"));
+  }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(render, 0); }); });
+  window.addEventListener("storage", render);
+  window.addEventListener("pageshow", render);
   render();
 })();
 </script>

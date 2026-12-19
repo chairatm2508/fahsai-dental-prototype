@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<!--
+  SmileWell Dental Clinic — Staff Dashboard
+  =====================================================================
+  ASSUMPTIONS:
+  1. Design system (CSS variables incl. the --st-* status colours, Prompt/Sarabun
+     fonts, 390px iPhone frame on desktop, header, TH/EN toggle, toast, floating
+     action button, bottom nav, phone-size layout) is copied in full from
+     dental_weekly_calendar.html / dental_treatment_history.html.
+  2. Language uses the same localStorage key "smilewell-lang" as the other pages,
+     so the choice carries over. Default Thai. Thai dates use the Buddhist era.
+  3. Staff identity: receptionist "คุณมาลี ศรีสวัสดิ์ / Malee Srisawat".
+  4. Appointments reuse the Weekly Calendar's SAMPLE list and date logic (relative
+     to the real current date, weeks start Monday), so the calendar patient's
+     appointments match the Weekly Calendar exactly. That patient (the app user in
+     Treatment History / Payment, never named there) is given the sample name
+     "สมชาย มหาธาดา / Somchai Mahathada", HN-2569-0001.
+  5. The clinic has other patients too: 6 extra appointments for other sample
+     patients are added on days when the calendar patient has no appointment
+     (last Wed, this Wed incl. 17:00, next Mon/Wed; none on today), so today's and the
+     calendar patient's schedule still match the Weekly Calendar.
+  6. KPIs: today's appointments (all patients, with checked-in count); pending
+     confirmations (pending, today and later); urgent cases (urgent, today and
+     later); this week's estimated revenue = sum of Booking Flow starting prices
+     of all appointments this week, with patients seen = this week's appointments
+     before today plus today's checked-in ones.
+  7b. Neither of today's appointments is pending, so an "Awaiting confirmation
+      (after today)" list shows later pending/rescheduled appointments with a
+      Confirm button, which also lowers the pending KPI.
+  7. Today's schedule actions: Confirm (pending or rescheduled -> confirmed),
+     Check-in (adds an "Arrived" badge; status unchanged), Call patient (toast
+     only; phone numbers are masked placeholders). Confirm and Check-in update
+     the KPIs. Changes are kept in the page only.
+  8. Dentist schedule: this week's booked slots per dentist against an assumed
+     capacity of 12 slots per dentist per week; today's count and next time.
+     Dentists are on duty Mon–Sat and off on Sundays (clinic closed Sundays).
+  9. Alerts: urgent case today, pending confirmations, follow-up needed (อนุชา ทองดี,
+     root canal visit 1 on 20 Nov 2026 from Treatment History) and pending payments
+     (HN-2569-0001, 2 pending invoices = ฿9,000, as on the Payment page).
+  10. Staff bottom nav: Dashboard (active), Calendar -> dental_weekly_calendar.html,
+      Patients, Odontogram, Settings (coming-soon toast). The floating button is
+      replaced by "+ นัดใหม่ / + New" (new appointment) linking to
+      dental_booking_flow.html. A spacer keeps it clear of content at the bottom.
+  [Rename] Clinic renamed to "คลินิกทันตกรรมฟ้าใส" / "Fahsai Dental Clinic"; the short brand
+     in the app bar is "ฟ้าใส" / "Fahsai". File names and localStorage keys keep the old
+     "smilewell" prefix on purpose so links and saved state keep working.
+  [Interactive] Wired for a clickable demo (Dec 2026): an identical inline helper <script> ("FS",
+     placed before the page script) handles shared state in localStorage (smilewell-bookings,
+     smilewell-appt-overrides, smilewell-payment, smilewell-odontogram, smilewell-settings,
+     smilewell-staff-extra, smilewell-supply-orders, smilewell-reminders), bottom sheets/modals,
+     contact sheets (LINE / directions with copy + map placeholder), the staff patient list and
+     settings, and "Reset demo data" (long-press the logo, or the small link on Profile/Admin/Settings),
+     which clears every smilewell-* key. File names and keys are unchanged. Originals backed up in
+     /workspace/backup-pre-interactive/.
+  [Full-Screen Mobile] Full-screen mode now applies to @media (max-width: 768px),
+     (pointer: coarse) and (max-width: 1024px), and (display-mode: standalone), so wide phones,
+     landscape phones, foldables, tablets and home-screen apps fill the viewport edge-to-edge
+     (100dvh) with safe-area padding; desktop browsers still show the iPhone preview frame.
+  [Back Button v2] Prominent high-contrast back button (.fs-back-btn) on every page, including entry pages
+     (Landing, Staff Dashboard) and the Payment checkout sheet header.
+  [Inventory] Medicine & Medical Supplies Stock page (smilewell-inventory): KPI filters, low-stock/expiry alert with
+     Quick Reorder PO, category filters + search, Dispense / Stock In sheets, Add Item, Movement Log. Clinic/admin only.
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0ea5a4">
+<title>ฟ้าใส / Fahsai — สต็อกยา &amp; วัสดุอุปกรณ์ / Medicine &amp; Supplies Stock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+  :root {
+    --teal: #0ea5a4;
+    --teal-dark: #0b7f7e;
+    --teal-light: #e0f7f6;
+    --teal-soft: #f0fbfb;
+    --blue: #2563eb;
+    --blue-light: #e6efff;
+    --bg: #eef5f7;
+    --card: #ffffff;
+    --text: #12303a;
+    --muted: #6b7f88;
+    --line: #d9e6ea;
+    --danger: #dc4c4c;
+    --success: #16a34a;
+    --amber: #f59e0b;
+    --radius: 18px;
+    --radius-sm: 12px;
+    --shadow: 0 6px 20px rgba(18, 48, 58, 0.08);
+    --shadow-lg: 0 24px 60px rgba(10, 40, 50, 0.28);
+    --font-head: "Prompt", "Sarabun", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Sarabun", "Prompt", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --phone-w: 390px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-body);
+    color: var(--text);
+    background: linear-gradient(160deg, #d7eef0 0%, #e9f1fb 55%, #f4f8fb 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; }
+  [hidden] { display: none !important; }
+
+  :focus { outline: none; }
+  h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
+  :focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* ---------- Desktop stage ---------- */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .stage-caption { font-family: var(--font-head); color: var(--teal-dark); font-weight: 600; letter-spacing: .3px; }
+
+  /* ---------- iPhone frame ---------- */
+  .phone {
+    position: relative;
+    width: calc(var(--phone-w) + 24px);
+    height: 868px;
+    max-height: calc(100vh - 90px);
+    background: #0b1418;
+    border-radius: 56px;
+    padding: 12px;
+    box-shadow: var(--shadow-lg), inset 0 0 0 2px #2a3a40;
+  }
+  .phone::before, .phone::after {
+    content: ""; position: absolute; left: -3px; width: 3px; border-radius: 3px 0 0 3px; background: #1d2b30;
+  }
+  .phone::before { top: 150px; height: 60px; }
+  .phone::after { top: 224px; height: 60px; }
+  .screen {
+    position: relative;
+    width: var(--phone-w);
+    height: 100%;
+    background: var(--bg);
+    border-radius: 45px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .island {
+    position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+    width: 118px; height: 32px; background: #0b1418; border-radius: 20px; z-index: 30;
+  }
+  .statusbar {
+    height: 52px; flex: 0 0 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 30px 0 34px; font-family: var(--font-head); font-weight: 600; font-size: 14px;
+    background: var(--card);
+  }
+  .statusbar .sb-icons { display: flex; gap: 6px; align-items: center; }
+  .home-indicator {
+    position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);
+    width: 130px; height: 5px; border-radius: 3px; background: #0b1418; opacity: .85; z-index: 30;
+  }
+
+  /* ---------- App header ---------- */
+  .app-header {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 16px 12px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-logo {
+    width: 38px; height: 38px; border-radius: 12px; flex: 0 0 38px;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    display: grid; place-items: center; color: #fff;
+  }
+  .brand-name { font-family: var(--font-head); font-weight: 700; font-size: 17px; line-height: 1.1; }
+  .brand-name span { color: var(--teal); }
+  .brand-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lang-toggle {
+    display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; flex: 0 0 auto;
+  }
+  .lang-toggle button {
+    border: 0; background: transparent; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    font-family: var(--font-head); font-weight: 600; font-size: 12.5px; color: var(--muted);
+  }
+  .lang-toggle button[aria-pressed="true"] { background: var(--teal); color: #fff; box-shadow: 0 2px 6px rgba(14,165,164,.35); }
+
+  /* ---------- Scroll area ---------- */
+  .content {
+    flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+    padding: 16px 16px 110px;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .content::-webkit-scrollbar { width: 0; }
+
+  
+
+  /* ===================== Staff Dashboard (page-specific) ===================== */
+
+  /* Status colours for appointments (same as Weekly Calendar) */
+  :root {
+    --st-confirmed: #15803d;   --st-confirmed-bg: #dcfce7;   --st-confirmed-text: #14532d;
+    --st-pending: #d97706;     --st-pending-bg: #fef3c7;     --st-pending-text: #78350f;
+    --st-urgent: #dc2626;      --st-urgent-bg: #fee2e2;      --st-urgent-text: #991b1b;
+    --st-rescheduled: #7c3aed; --st-rescheduled-bg: #ede9fe; --st-rescheduled-text: #5b21b6;
+    --st-arrived: #0b7f7e;     --st-arrived-bg: #e0f7f6;
+  }
+
+  /* ---------- Greeting ---------- */
+  .greet {
+    background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff;
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow);
+  }
+  .greet .avatar {
+    width: 46px; height: 46px; border-radius: 50%; flex: 0 0 46px; background: rgba(255,255,255,.22);
+    display: grid; place-items: center; font-family: var(--font-head); font-weight: 700; font-size: 17px;
+  }
+  .greet .hi { font-size: 12.5px; opacity: .9; }
+  .greet h1 { font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .greet .role { font-size: 12.5px; opacity: .92; margin-top: 1px; }
+  .greet .date { font-size: 12.5px; margin-top: 4px; display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 9px; }
+
+  /* ---------- KPI cards ---------- */
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 12px 11px; min-width: 0; position: relative; overflow: hidden; }
+  .kpi .k-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 6px; background: var(--teal-light); color: var(--teal-dark); }
+  .kpi.pending .k-ico { background: var(--st-pending-bg); color: var(--st-pending-text); }
+  .kpi.urgent .k-ico { background: var(--st-urgent-bg); color: var(--st-urgent-text); }
+  .kpi.revenue .k-ico { background: var(--blue-light); color: var(--blue); }
+  .kpi b { display: block; font-family: var(--font-head); font-weight: 700; font-size: 24px; line-height: 1.15; color: var(--text); }
+  .kpi.urgent b { color: var(--st-urgent-text); }
+  .kpi .k-lbl { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+  .kpi .k-sub { display: block; font-size: 11.5px; color: var(--teal-dark); margin-top: 3px; }
+
+  /* ---------- Section heads ---------- */
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+  .section-head h2 { font-size: 16.5px; font-weight: 700; }
+  .section-head .count { font-size: 12.5px; color: var(--muted); text-align: right; }
+  .block { margin-bottom: 18px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    font-family: var(--font-head); font-weight: 600; font-size: 11.5px; border-radius: 999px; padding: 3px 9px;
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.confirmed   { background: var(--st-confirmed-bg);   color: var(--st-confirmed-text); }
+  .badge.pending     { background: var(--st-pending-bg);     color: var(--st-pending-text); }
+  .badge.urgent      { background: var(--st-urgent-bg);      color: var(--st-urgent-text); }
+  .badge.rescheduled { background: var(--st-rescheduled-bg); color: var(--st-rescheduled-text); }
+  .badge.arrived     { background: var(--st-arrived-bg);     color: var(--st-arrived); }
+  .badge.done        { background: var(--bg);                color: var(--muted); }
+  .badge.onduty      { background: var(--st-confirmed-bg);   color: var(--st-confirmed-text); }
+  .badge.off         { background: var(--bg);                color: var(--muted); }
+
+  /* ---------- Today's schedule timeline ---------- */
+  .sched { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; }
+  .sched::before { content: ""; position: absolute; left: 7px; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: linear-gradient(var(--teal), var(--blue)); opacity: .3; }
+  .sch-item { position: relative; margin-bottom: 10px; }
+  .sch-dot { position: absolute; left: -22px; top: 16px; width: 17px; height: 17px; border-radius: 50%; background: var(--card); border: 3px solid var(--teal); box-shadow: 0 0 0 3px var(--bg); }
+  .sch-item.pending .sch-dot { border-color: var(--st-pending); }
+  .sch-item.urgent .sch-dot { border-color: var(--st-urgent); }
+  .sch-item.rescheduled .sch-dot { border-color: var(--st-rescheduled); }
+  .sch-item.confirmed .sch-dot { border-color: var(--st-confirmed); }
+  .sch-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 11px 12px 12px; border-left: 5px solid var(--line); }
+  .sch-card.confirmed   { border-left-color: var(--st-confirmed); }
+  .sch-card.pending     { border-left-color: var(--st-pending); }
+  .sch-card.urgent      { border-left-color: var(--st-urgent); }
+  .sch-card.rescheduled { border-left-color: var(--st-rescheduled); }
+  .sch-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sch-time { font-family: var(--font-head); font-weight: 700; font-size: 15px; color: var(--teal-dark); }
+  .sch-time small { font-family: var(--font-body); font-weight: 500; font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+  .sch-badges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .sch-patient { font-family: var(--font-head); font-weight: 600; font-size: 15.5px; line-height: 1.25; margin-top: 4px; }
+  .sch-patient small { font-family: var(--font-body); font-weight: 500; font-size: 12px; color: var(--muted); margin-left: 5px; }
+  .sch-meta { font-size: 12.5px; color: var(--text); margin-top: 2px; }
+  .sch-meta .muted { color: var(--muted); }
+  .sch-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .sbtn {
+    min-width: 0; border-radius: 11px; padding: 8px 4px; font-family: var(--font-head); font-weight: 600; font-size: 12.5px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-align: center; line-height: 1.2;
+    border: 1.5px solid var(--teal); background: var(--teal); color: #fff;
+  }
+  .sbtn svg { flex: 0 0 14px; }
+  .sbtn.ghost { background: var(--card); color: var(--teal-dark); }
+  .sbtn.blue { background: var(--blue-light); border-color: #c9dbff; color: var(--blue); }
+  .sbtn:disabled { background: var(--bg); border-color: var(--line); color: var(--muted); cursor: default; }
+
+  /* ---------- Dentist schedule ---------- */
+  .panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 6px 14px; }
+  .den-row { padding: 11px 0; border-bottom: 1px dashed var(--line); }
+  .den-row:last-child { border-bottom: 0; }
+  .den-top { display: flex; align-items: center; gap: 10px; }
+  .den-av { width: 36px; height: 36px; border-radius: 12px; flex: 0 0 36px; display: grid; place-items: center; color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; background: linear-gradient(135deg, var(--teal), var(--blue)); }
+  .den-info { flex: 1 1 auto; min-width: 0; }
+  .den-name { font-family: var(--font-head); font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+  .den-sub { font-size: 12px; color: var(--muted); }
+  .bar { height: 8px; border-radius: 999px; background: var(--bg); margin-top: 8px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--blue)); }
+  .den-load { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ---------- Patients ---------- */
+  .search-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; margin-bottom: 10px; }
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search-wrap input {
+    width: 100%; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: var(--teal-soft);
+    padding: 10px 12px 10px 38px; font-size: 15px;
+  }
+  .search-wrap input:focus-visible { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
+  .plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .p-item { background: var(--card); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .p-av { width: 38px; height: 38px; border-radius: 50%; flex: 0 0 38px; display: grid; place-items: center; background: var(--teal-light); color: var(--teal-dark); font-family: var(--font-head); font-weight: 700; }
+  .p-main { flex: 1 1 auto; min-width: 0; }
+  .p-name { font-family: var(--font-head); font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+  .p-hn { font-family: var(--font-body); font-weight: 500; font-size: 12px; color: var(--blue); background: var(--blue-light); border-radius: 999px; padding: 1px 7px; margin-left: 4px; white-space: nowrap; }
+  .p-line { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .p-line b { font-weight: 600; color: var(--text); }
+  .p-flags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+  .flag { font-family: var(--font-head); font-weight: 600; font-size: 11px; border-radius: 999px; padding: 2px 8px; }
+  .flag.follow { background: #fef3c7; color: #78350f; }
+  .flag.pay { background: #fee2e2; color: #991b1b; }
+  .flag.active { background: var(--teal-light); color: var(--teal-dark); }
+
+  .empty { text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 22px 16px; color: var(--muted); }
+  .empty svg { color: var(--teal); margin-bottom: 6px; }
+  .empty b { display: block; font-family: var(--font-head); color: var(--text); font-size: 15px; margin-bottom: 2px; }
+
+  /* ---------- Alerts ---------- */
+  .alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .alert { width: 100%; text-align: left; cursor: pointer; background: var(--card); border: 0; border-left: 5px solid var(--amber); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .alert.pay { border-left-color: var(--st-urgent); }
+  .alert .a-ico { width: 32px; height: 32px; border-radius: 10px; flex: 0 0 32px; display: grid; place-items: center; background: #fef3c7; color: #78350f; }
+  .alert.pay .a-ico { background: #fee2e2; color: #991b1b; }
+  .alert .a-title { display: block; font-family: var(--font-head); font-weight: 600; font-size: 14px; }
+  .alert .a-text { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+
+  .up-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .up-item { background: var(--card); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 10px 12px; border-left: 5px solid var(--line); }
+  .up-item.pending { border-left-color: var(--st-pending); }
+  .up-item.rescheduled { border-left-color: var(--st-rescheduled); }
+  .up-row { display: flex; align-items: center; gap: 10px; }
+  .up-main { flex: 1 1 auto; min-width: 0; }
+  .up-when { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .up-name { font-family: var(--font-head); font-weight: 600; font-size: 14.5px; line-height: 1.25; }
+  .up-meta { font-size: 12.5px; }
+  .up-item .sbtn { flex: 0 0 auto; padding: 8px 12px; }
+
+  .fab-spacer { height: 72px; }
+  /* ---------- Floating action button ---------- */
+  .fab {
+    position: absolute; right: 16px; bottom: 92px; z-index: 16; text-decoration: none;
+    height: 46px; padding: 0 16px 0 13px; border-radius: 999px; border: 0; cursor: pointer;
+    background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff;
+    display: flex; align-items: center; gap: 7px; font-family: var(--font-head); font-weight: 600; font-size: 14px;
+    box-shadow: 0 8px 20px rgba(37,99,235,.32);
+  }
+
+  /* ---------- Bottom nav ---------- */
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; height: 78px;
+    background: var(--card); border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 6px 20px;
+  }
+  .nav-item {
+    border: 0; background: none; cursor: pointer; text-decoration: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--muted); font-size: 10.5px; font-family: var(--font-head); font-weight: 500; border-radius: 10px;
+  }
+  .nav-item svg { width: 22px; height: 22px; }
+  .nav-item.active { color: var(--teal-dark); font-weight: 700; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: absolute; left: 50%; top: 104px; transform: translate(-50%, -12px);
+    background: rgba(18,48,58,.94); color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 500; z-index: 40; max-width: 88%; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; box-shadow: 0 8px 20px rgba(0,0,0,.2);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: rgba(190,50,50,.95); }
+  .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5eead4; flex: 0 0 8px; }
+  .toast.error::before { background: #fecaca; }
+
+  .sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* [Full-Screen Mobile] Phones, landscape phones, foldables and tablets render edge-to-edge
+     like a native app; desktop (fine pointer, > 1024px wide) keeps the iPhone preview frame. */
+  @media (max-width: 768px), (pointer: coarse) and (max-width: 1024px), (display-mode: standalone) {
+    html, body { width: 100%; height: 100%; min-height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: var(--bg); }
+    body { display: block; }
+    .stage { display: block; width: 100%; height: 100%; height: 100dvh; margin: 0; padding: 0; }
+    .stage-caption { display: none; }
+    .phone { width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+    .phone::before, .phone::after, .island, .home-indicator, .statusbar { display: none; }
+    .screen { width: 100%; height: 100%; max-width: none; border-radius: 0; }
+    .app-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+    .hero-top { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+    .bottom-nav { height: calc(78px + env(safe-area-inset-bottom, 0px)); padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+    .fab { margin-bottom: env(safe-area-inset-bottom, 0px); }
+    .step-nav { margin-bottom: env(safe-area-inset-bottom, 0px); }
+    .fs-push-banner { top: calc(10px + env(safe-area-inset-top, 0px)); }
+  }
+  /* ---------- Wide desktop: roomy container ---------- */
+  @media (min-width: 1100px) {
+    .stage { flex-direction: row; gap: 40px; }
+  }
+
+  /* Treatment Workspace entry (added with dental_treatment_workspace.html) */
+  .ws-entry { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: #fff; background: linear-gradient(135deg, var(--teal), var(--blue)); box-shadow: 0 6px 16px rgba(14,165,164,.28); }
+  .ws-entry .ws-ico { flex: 0 0 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.2); }
+  .ws-entry .ws-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .ws-entry b { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+  .ws-entry small { font-size: 12px; opacity: .92; }
+  .ws-entry .ws-go { font-size: 20px; line-height: 1; }
+  .ws-entry:focus-visible { outline: 3px solid #0b3b4a; outline-offset: 2px; }
+
+  /* ---------- [Back Button v2] high-contrast back button on every page ---------- */
+  .back-btn.fs-back-btn, .fs-back-btn {
+    flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; padding: 0; cursor: pointer;
+    display: grid; place-items: center; color: #0f766e;
+    background: #e6f7f7; border: 1.5px solid #0ea5a4;
+    box-shadow: 0 2px 6px rgba(14,165,164,.22);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .back-btn.fs-back-btn:hover, .fs-back-btn:hover { background: #ccf0ef; border-color: #0b7f7e; }
+  .back-btn.fs-back-btn:active, .fs-back-btn:active { transform: scale(.94); }
+  .fs-back-btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .fs-back-btn svg { stroke-width: 2.4; }
+  .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
+  .pv-head .fs-back-btn { margin-right: 2px; }
+
+  /* ---------- [Inventory] Medicine & Medical Supplies Stock ---------- */
+  .inv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .inv-head h1 { margin: 0; font-family: var(--font-head); font-size: 20px; font-weight: 700; }
+  .inv-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  .inv-add { flex: 0 0 auto; border: 0; border-radius: 12px; padding: 9px 12px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 4px 12px rgba(14,165,164,.3); white-space: nowrap; }
+  .inv-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .inv-kpi { text-align: left; border: 2px solid transparent; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 11px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .inv-kpi .k-lbl { font-size: 12px; color: var(--muted); font-weight: 600; font-family: var(--font-head); }
+  .inv-kpi .k-val { font-family: var(--font-head); font-weight: 700; font-size: 22px; color: var(--text); line-height: 1.2; }
+  .inv-kpi .k-sub { font-size: 11px; color: var(--muted); }
+  .inv-kpi.low { background: #fffbeb; } .inv-kpi.low .k-val { color: #b45309; }
+  .inv-kpi.exp { background: #fef2f2; } .inv-kpi.exp .k-val { color: #b91c1c; }
+  .inv-kpi.val .k-val { color: var(--teal-dark); font-size: 20px; }
+  .inv-kpi[aria-pressed="true"] { border-color: var(--teal); }
+  .inv-alert { display: flex; align-items: center; gap: 10px; background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; }
+  .inv-alert .a-ico { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 11px; background: #f97316; color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .inv-alert .a-txt { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: #9a3412; line-height: 1.35; }
+  .inv-alert .a-txt b { display: block; font-family: var(--font-head); font-size: 13.5px; }
+  .inv-alert button { flex: 0 0 auto; border: 0; border-radius: 11px; padding: 8px 10px; background: #ea580c; color: #fff; font-family: var(--font-head); font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .inv-alert.ok { background: #ecfdf5; border-color: #6ee7b7; } .inv-alert.ok .a-ico { background: #059669; } .inv-alert.ok .a-txt { color: #065f46; }
+  .inv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e2ecef; border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+  .inv-tabs button { border: 0; background: transparent; border-radius: 11px; padding: 9px 6px; font-family: var(--font-head); font-weight: 600; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .inv-tabs button[aria-selected="true"] { background: #fff; color: var(--teal-dark); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .inv-search { position: relative; margin-bottom: 10px; }
+  .inv-search input { width: 100%; border: 1.5px solid var(--line); border-radius: 13px; padding: 11px 12px 11px 38px; font: inherit; font-size: 14px; background: #fff; }
+  .inv-search input:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(14,165,164,.18); }
+  .inv-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .inv-cats { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .inv-cats::-webkit-scrollbar { display: none; }
+  .inv-cats button { flex: 0 0 auto; border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--text); white-space: nowrap; }
+  .inv-cats button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .inv-item { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; border-left: 4px solid var(--teal); }
+  .inv-item.low { border-left-color: #f59e0b; }
+  .inv-item.exp { border-left-color: #ef4444; }
+  .inv-top { display: flex; gap: 10px; align-items: flex-start; }
+  .inv-ico { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--teal-light); color: var(--teal-dark); font-size: 18px; }
+  .inv-name { flex: 1 1 auto; min-width: 0; }
+  .inv-name b { display: block; font-family: var(--font-head); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+  .inv-name small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .inv-qty { flex: 0 0 auto; text-align: right; }
+  .inv-qty b { display: block; font-family: var(--font-head); font-size: 20px; line-height: 1.1; }
+  .inv-qty small { font-size: 11px; color: var(--muted); }
+  .inv-item.low .inv-qty b { color: #b45309; }
+  .inv-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .inv-tag { font-size: 11px; border-radius: 999px; padding: 2px 8px; background: #f1f5f9; color: #475569; font-weight: 600; }
+  .inv-tag.cat { background: var(--blue-light); color: #1d4ed8; }
+  .inv-tag.low { background: #fef3c7; color: #92600a; }
+  .inv-tag.exp { background: #fee2e2; color: #b91c1c; }
+  .inv-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .inv-acts button { border-radius: 11px; padding: 8px 6px; font-family: var(--font-head); font-weight: 600; font-size: 13px; cursor: pointer; }
+  .inv-acts .disp { border: 1.5px solid #f59e0b; background: #fffbeb; color: #92400e; }
+  .inv-acts .in { border: 1.5px solid var(--teal); background: var(--teal-soft); color: var(--teal-dark); }
+  .inv-empty { text-align: center; color: var(--muted); padding: 24px 10px; font-size: 13.5px; }
+  .mv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .mv { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .mv .mv-q { flex: 0 0 52px; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 15px; border-radius: 10px; padding: 6px 2px; }
+  .mv .mv-q.in, .mv .mv-q.po { background: #dcfce7; color: #15803d; }
+  .mv .mv-q.out { background: #fef3c7; color: #92600a; }
+  .mv .mv-q.add { background: var(--blue-light); color: #1d4ed8; }
+  .mv-body { flex: 1 1 auto; min-width: 0; }
+  .mv-body b { display: block; font-family: var(--font-head); font-size: 13.5px; overflow-wrap: anywhere; }
+  .mv-body small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  /* sheets */
+  .iv-overlay { position: absolute; inset: 0; z-index: 70; background: rgba(9,25,34,.48); display: flex; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity .22s; }
+  .iv-overlay.show { opacity: 1; }
+  .iv-overlay[hidden] { display: none !important; }
+  .iv-sheet { width: 100%; max-height: 94%; background: var(--bg); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; transform: translateY(24px); transition: transform .24s cubic-bezier(.22,1,.36,1); box-shadow: 0 -10px 30px rgba(0,0,0,.18); overflow: hidden; }
+  .iv-overlay.show .iv-sheet { transform: translateY(0); }
+  .iv-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .iv-head h2 { margin: 0; font-family: var(--font-head); font-size: 17px; font-weight: 700; flex: 1 1 auto; }
+  .iv-x { border: 0; background: var(--bg); color: var(--text); width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+  .iv-body { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
+  .iv-item { background: var(--card); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); margin-bottom: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .iv-item b { font-family: var(--font-head); font-size: 14px; }
+  .iv-item small { display: block; color: var(--muted); font-size: 11.5px; }
+  .iv-item .q { font-family: var(--font-head); font-weight: 700; font-size: 20px; white-space: nowrap; }
+  .iv-lbl { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--font-head); margin: 6px 0 6px; }
+  .iv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .iv-chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text); }
+  .iv-chips button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-dark); box-shadow: 0 0 0 2px rgba(14,165,164,.15); }
+  .iv-step { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .iv-step button { width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid var(--teal); background: #fff; color: var(--teal-dark); font-size: 22px; cursor: pointer; }
+  .iv-step input, .iv-fld input, .iv-fld select { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 15px; background: #fff; color: var(--text); min-width: 0; }
+  .iv-step input { text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 20px; }
+  .iv-fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; min-width: 0; }
+  .iv-fld label { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--font-head); }
+  .iv-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .iv-primary { width: 100%; margin-top: 8px; border: 0; border-radius: 14px; padding: 14px; font-family: var(--font-head); font-weight: 700; font-size: 15px; color: #fff; cursor: pointer; background: linear-gradient(120deg, var(--teal), var(--blue)); }
+  .iv-primary.disp { background: linear-gradient(120deg, #f59e0b, #ea580c); }
+  .iv-primary:disabled { opacity: .5; cursor: default; }
+  .po-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+  .po-list li { background: var(--card); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .po-list b { font-family: var(--font-head); font-size: 13.5px; }
+  .po-list small { display: block; font-size: 11.5px; color: var(--muted); }
+  .po-list .r { text-align: right; white-space: nowrap; font-family: var(--font-head); font-weight: 700; color: var(--teal-dark); }
+  .po-total { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--teal-light); font-family: var(--font-head); font-weight: 700; color: var(--teal-dark); }
+  .fab.inv-fab { background: linear-gradient(135deg, var(--teal), var(--blue)); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="screen">
+      <div class="island" aria-hidden="true"></div>
+      <div class="statusbar" aria-hidden="true">
+        <span>9:41</span>
+        <span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg>
+          <svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 10.5 1 4a10 10 0 0 1 14 0z" fill="currentColor" opacity=".9"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="21.5" y="3.5" width="1.5" height="4" rx=".7" fill="currentColor"/></svg>
+        </span>
+      </div>
+
+      <!-- Header -->
+      <header class="app-header">
+        <button type="button" class="back-btn fs-back-btn" id="pageBackBtn" data-back-fallback="dental_staff_dashboard.html" aria-label="ย้อนกลับ" title="ย้อนกลับ" data-aria-th="ย้อนกลับ" data-aria-en="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+                <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
+          </div>
+          <div>
+            <div class="brand-name" data-th="ฟ้า<span>ใส</span>" data-en="Fah<span>sai</span>">ฟ้า<span>ใส</span></div>
+            <div class="brand-sub" data-th="ระบบเจ้าหน้าที่" data-en="Staff Portal">ระบบเจ้าหน้าที่</div>
+          </div>
+        </div>
+        <div class="lang-toggle" role="group" aria-label="ภาษา / Language" data-aria-th="ภาษา" data-aria-en="Language">
+          <button type="button" data-lang="th" aria-pressed="true" aria-label="ภาษาไทย">TH</button>
+          <button type="button" data-lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
+      </header>
+
+      
+            <main class="content" id="content">
+        <div class="inv-head">
+          <div>
+            <h1 data-th="สต็อกยา &amp; วัสดุอุปกรณ์" data-en="Medicine &amp; Supplies Stock">สต็อกยา &amp; วัสดุอุปกรณ์</h1>
+            <p data-th="คลังยา วัสดุทันตกรรม อุปกรณ์สิ้นเปลือง และเครื่องมือแพทย์" data-en="Medicines, dental materials, consumables and equipment">คลังยา วัสดุทันตกรรม อุปกรณ์สิ้นเปลือง และเครื่องมือแพทย์</p>
+          </div>
+          <button type="button" class="inv-add" id="invAddBtn"><span aria-hidden="true">＋</span><span data-th="เพิ่มรายการ" data-en="Add Item">เพิ่มรายการ</span></button>
+        </div>
+
+        <div class="inv-kpis" id="invKpis"></div>
+        <div class="inv-alert" id="invAlert"></div>
+
+        <div class="inv-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="stock" aria-selected="true" data-th="สต็อกคงคลัง" data-en="Inventory">สต็อกคงคลัง</button>
+          <button type="button" role="tab" data-tab="log" aria-selected="false" data-th="ประวัติเบิก-รับ" data-en="Movement Log">ประวัติเบิก-รับ</button>
+        </div>
+
+        <section id="tabStock">
+          <div class="inv-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="invSearch" placeholder="ค้นหาชื่อยา วัสดุ หรือ Lot #" data-ph-th="ค้นหาชื่อยา วัสดุ หรือ Lot #" data-ph-en="Search name or Lot #" aria-label="ค้นหา">
+          </div>
+          <div class="inv-cats" id="invCats" role="group" aria-label="หมวดหมู่"></div>
+          <ul class="inv-list" id="invList"></ul>
+        </section>
+        <section id="tabLog" hidden>
+          <ul class="mv-list" id="mvList"></ul>
+        </section>
+
+        <div class="fab-spacer" aria-hidden="true"></div>
+      </main>
+
+      <!-- Staff bottom nav -->
+      <nav class="bottom-nav" aria-label="เมนูเจ้าหน้าที่" data-aria-th="เมนูเจ้าหน้าที่" data-aria-en="Staff navigation">
+        <span class="nav-item active" data-nav="dashboard" aria-current="page" aria-label="แดชบอร์ด" data-aria-th="แดชบอร์ด" data-aria-en="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span data-th="แดชบอร์ด" data-en="Dashboard">แดชบอร์ด</span>
+        </span>
+        <a class="nav-item" href="dental_weekly_calendar.html" data-nav="calendar" aria-label="ปฏิทิน" data-aria-th="ปฏิทิน" data-aria-en="Calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span data-th="ปฏิทิน" data-en="Calendar">ปฏิทิน</span>
+        </a>
+        <button type="button" class="nav-item" data-nav="patients" data-fs="patients" aria-label="ผู้ป่วย" data-aria-th="ผู้ป่วย" data-aria-en="Patients">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.5-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.7 5.2"/></svg>
+          <span data-th="ผู้ป่วย" data-en="Patients">ผู้ป่วย</span>
+        </button>
+        <a class="nav-item" href="dental_odontogram_staff.html" data-nav="odontogram" aria-label="แผนผังฟัน" data-aria-th="แผนผังฟัน" data-aria-en="Odontogram">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg>
+          <span data-th="แผนผังฟัน" data-en="Odontogram">แผนผังฟัน</span>
+        </a>
+        <button type="button" class="nav-item" data-nav="settings" data-fs="settings" aria-label="ตั้งค่า" data-aria-th="ตั้งค่า" data-aria-en="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          <span data-th="ตั้งค่า" data-en="Settings">ตั้งค่า</span>
+        </button>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="home-indicator" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div class="stage-caption">ฟ้าใส / Fahsai · Medicine &amp; Supplies Stock Prototype</div>
+</div>
+
+<script>
+/* ==== FS · shared demo helper (identical copy in every Fahsai page) · v1 ====
+   - FS.store.get/set/merge/del  -> localStorage, keys are prefixed with "smilewell-"
+   - bookings (smilewell-bookings), status overrides for sample appointments (smilewell-appt-overrides),
+     payment (smilewell-payment), settings (smilewell-settings)
+   - bottom sheets / modals, contact sheets (LINE, directions), patient list, settings, terms,
+     balance reminder preview, CSV download, reset demo data
+   - one capture-phase click listener on [data-fs="..."] (event delegation); long-press the logo = reset */
+(function () {
+  "use strict";
+  if (window.FS) return;
+  var PFX = "smilewell-";
+  function lang() { try { return localStorage.getItem(PFX + "lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function L(o) { if (o == null) return ""; if (typeof o !== "object") return String(o); var l = lang(); return o[l] != null ? o[l] : (o.th != null ? o.th : ""); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var store = {
+    get: function (k, def) { try { var v = localStorage.getItem(PFX + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
+    set: function (k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    merge: function (k, obj) { var c = store.get(k, {}); if (!c || typeof c !== "object" || Array.isArray(c)) c = {}; Object.keys(obj).forEach(function (x) { c[x] = obj[x]; }); store.set(k, c); return c; },
+    del: function (k) { try { localStorage.removeItem(PFX + k); } catch (e) {} }
+  };
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function dkey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDate(s) { var p = String(s).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  var MON = { th: ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."], en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] };
+  var DOW = { th: ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."], en: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] };
+  function fmtDate(d) { var l = lang(); return DOW[l][d.getDay()] + " " + d.getDate() + " " + MON[l][d.getMonth()] + " " + (l === "th" ? d.getFullYear() + 543 : d.getFullYear()); }
+
+  /* ---------- appointments ---------- */
+  function seedKey(d, time, proc) { return dkey(d) + "T" + time + "|" + proc; }
+  function bookings() { var b = store.get("bookings", []); return Array.isArray(b) ? b : []; }
+  function addBooking(b) { var l = bookings(); l.push(b); store.set("bookings", l); return b; }
+  function updateBooking(ref, patch) { var l = bookings(); l.forEach(function (b) { if (b.ref === ref) Object.keys(patch).forEach(function (k) { b[k] = patch[k]; }); }); store.set("bookings", l); }
+  function setOv(k, patch) { var m = store.get("appt-overrides", {}); var o = m[k] || {}; Object.keys(patch).forEach(function (x) { o[x] = patch[x]; }); m[k] = o; store.set("appt-overrides", m); }
+  function applyOv(a) {
+    var k = seedKey(a.date, a.time, a.proc); a.seed = k;
+    var o = store.get("appt-overrides", {})[k];
+    if (o) { if (o.date) a.date = parseDate(o.date); if (o.time) a.time = o.time; if (o.status) a.status = o.status; if (o.arrived) a.arrived = true; }
+    return a;
+  }
+  function patchAppt(a, patch) { if (a.bookingRef) updateBooking(a.bookingRef, patch); else if (a.seed) setOv(a.seed, patch); }
+  function bookingToAppt(b) {
+    return { id: "b-" + b.ref, bookingRef: b.ref, ref: b.ref, date: parseDate(b.date), time: b.time, proc: b.proc, dentist: b.dentist,
+             status: b.status || "pending", room: b.room || 1, arrived: !!b.arrived, teeth: b.teeth || [], symptom: b.symptom || null, patientName: (b.patientName || b.name || "").trim() || null, isNew: true };
+  }
+  /* ---------- payment ---------- */
+  function paid() { var p = store.get("payment", null); return !!(p && p.paid); }
+  function balance() { return paid() ? 0 : 9000; }
+  function baht(n) { return "฿" + Number(n).toLocaleString("en-US"); }
+
+  /* ---------- toast ---------- */
+  var tt = null;
+  function toast(msg, isError) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = typeof msg === "object" ? L(msg) : msg;
+    el.classList.toggle("error", !!isError);
+    el.classList.add("show");
+    clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- sheets / modals ---------- */
+  var CSS = ".fs-back{position:absolute;inset:0;z-index:60;background:rgba(11,20,24,.45);display:flex;align-items:flex-end;justify-content:center;animation:fsFade .18s ease}" +
+    ".fs-back.modal{align-items:center;padding:16px}" +
+    ".fs-panel{width:100%;max-height:88%;overflow:auto;background:var(--card,#fff);color:var(--text,#12303a);border-radius:24px 24px 0 0;padding:16px 18px 26px;box-shadow:0 -10px 30px rgba(0,0,0,.2);font-family:var(--font-body,'Sarabun',sans-serif);animation:fsUp .22s ease;text-align:left}" +
+    ".fs-back.modal .fs-panel{border-radius:20px;padding-bottom:18px}" +
+    ".fs-handle{width:44px;height:5px;border-radius:3px;background:var(--line,#dde8ec);margin:0 auto 10px}" +
+    ".fs-panel h2{font-family:var(--font-head,'Prompt',sans-serif);font-size:18px;margin:0 0 2px;text-align:center}" +
+    ".fs-sub{color:var(--muted,#6b7f88);font-size:13.5px;text-align:center;margin:0 0 12px}" +
+    ".fs-body{font-size:14.5px;line-height:1.5}.fs-body p{margin:6px 0}" +
+    ".fs-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line,#dde8ec);font-size:14px}.fs-row:last-child{border-bottom:0}.fs-row span{color:var(--muted,#6b7f88)}.fs-row b{text-align:right;font-weight:600}" +
+    ".fs-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.fs-actions.one{grid-template-columns:1fr}" +
+    ".fs-btn{display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line,#dde8ec);background:var(--bg,#f4f8f9);color:var(--text,#12303a);border-radius:14px;padding:12px 10px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;min-height:46px}" +
+    ".fs-btn.primary{background:linear-gradient(120deg,var(--teal,#0ea5a4),var(--blue,#2563eb));color:#fff;border-color:transparent}" +
+    ".fs-btn.line{background:#06c755;border-color:#06c755;color:#fff}.fs-btn.danger{background:var(--danger,#dc4c4c);border-color:var(--danger,#dc4c4c);color:#fff}" +
+    ".fs-btn.sm{min-height:36px;padding:6px 12px;font-size:13.5px;border-radius:11px}" +
+    ".fs-btn:disabled{opacity:.55;cursor:not-allowed}" +
+    ".fs-panel :focus-visible,.fs-reset-link:focus-visible{outline:3px solid var(--blue,#2563eb);outline-offset:2px}" +
+    ".fs-copy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--teal-light,#e6f7f7);border-radius:14px;padding:10px 12px;margin:8px 0}.fs-copy b{font-family:var(--font-head,'Prompt',sans-serif);font-size:15px;overflow-wrap:anywhere}.fs-copy small{display:block;color:var(--muted,#6b7f88);font-size:12px}" +
+    ".fs-map{position:relative;height:140px;border-radius:14px;overflow:hidden;margin:8px 0;background:#e8f1f3;background-image:linear-gradient(90deg,rgba(255,255,255,.9) 0 10px,transparent 10px),linear-gradient(0deg,rgba(255,255,255,.9) 0 10px,transparent 10px),linear-gradient(35deg,transparent 46%,#cfe3e8 46% 54%,transparent 54%);background-size:84px 100%,100% 62px,100% 100%;background-position:30px 0,0 38px,0 0}" +
+    ".fs-map .pin{position:absolute;left:50%;top:44%;transform:translate(-50%,-100%);width:34px;height:34px;border-radius:50% 50% 50% 0;rotate:-45deg;background:linear-gradient(135deg,var(--teal,#0ea5a4),var(--blue,#2563eb));box-shadow:0 6px 14px rgba(37,99,235,.35)}.fs-map .pin::after{content:'';position:absolute;inset:10px;border-radius:50%;background:#fff}" +
+    ".fs-map .lbl{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}" +
+    ".fs-qr{width:116px;height:116px;margin:6px auto;border-radius:12px;background:#fff;border:1px solid var(--line,#dde8ec);display:grid;grid-template-columns:repeat(9,1fr);padding:8px;gap:2px}.fs-qr i{background:#12303a;border-radius:1px}.fs-qr i.o{background:transparent}" +
+    ".fs-field{display:block;margin:10px 0}.fs-field>span{display:block;font-size:13px;color:var(--muted,#6b7f88);margin-bottom:4px;font-weight:600}" +
+    ".fs-field input,.fs-field select,.fs-field textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#dde8ec);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:#fff;color:inherit}" +
+    ".fs-field input[aria-invalid=true]{border-color:var(--danger,#dc4c4c)}.fs-err{color:var(--danger,#dc4c4c);font-size:12.5px;margin-top:3px}" +
+    ".fs-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line,#dde8ec)}.fs-sw:last-of-type{border-bottom:0}.fs-sw b{display:block;font-size:14.5px}.fs-sw small{display:block;color:var(--muted,#6b7f88);font-size:12.5px}" +
+    ".fs-switch{appearance:none;-webkit-appearance:none;margin:0;width:48px;height:28px;border-radius:999px;background:#c9d6db;position:relative;cursor:pointer;flex:0 0 auto;transition:background .2s}.fs-switch::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.fs-switch:checked{background:var(--teal,#0ea5a4)}.fs-switch:checked::after{transform:translateX(20px)}" +
+    ".fs-list{list-style:none;margin:8px 0 0;padding:0}.fs-list li+li{margin-top:8px}" +
+    ".fs-item{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--line,#dde8ec);background:var(--card,#fff);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit}.fs-item:hover{border-color:var(--teal,#0ea5a4)}" +
+    ".fs-av{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--teal-light,#e6f7f7);color:var(--teal-dark,#0b7f7e);font-family:var(--font-head,'Prompt',sans-serif);font-weight:700}" +
+    ".fs-item b{display:block;font-size:14.5px}.fs-item small{display:block;color:var(--muted,#6b7f88);font-size:12.5px}.fs-item .go{margin-left:auto;color:var(--teal-dark,#0b7f7e);font-size:12.5px;font-weight:600;white-space:nowrap}" +
+    ".fs-empty{text-align:center;color:var(--muted,#6b7f88);padding:16px 0}" +
+    ".fs-terms{margin:0;padding-left:20px;font-size:14px}.fs-terms li{margin:6px 0}" +
+    ".fs-msg{background:var(--bg,#f4f8f9);border:1px solid var(--line,#dde8ec);border-radius:14px;padding:12px;font-size:14px;white-space:pre-line}" +
+    ".fs-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg,#f4f8f9);border-radius:12px;padding:4px;margin-top:6px}.fs-seg button{border:0;border-radius:9px;padding:8px;background:transparent;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;cursor:pointer;color:var(--muted,#6b7f88)}.fs-seg button[aria-pressed=true]{background:var(--teal,#0ea5a4);color:#fff}" +
+    "#toast{z-index:70}" +
+    ".fs-reset-link{display:block;margin:16px auto 4px;background:none;border:0;color:var(--muted,#6b7f88);font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit}" +
+    "@keyframes fsUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}@keyframes fsFade{from{opacity:0}to{opacity:1}}" +
+    "@media (prefers-reduced-motion: reduce){.fs-back,.fs-panel{animation:none}}";
+  function ensureCss() {
+    if (document.getElementById("fs-css")) return;
+    var s = document.createElement("style"); s.id = "fs-css"; s.textContent = CSS; s.textContent += ".fs-allergy-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#fef2f2;border:1.5px solid #f87171;color:#991b1b;box-shadow:0 3px 10px rgba(220,38,38,.12)}.fs-allergy-banner .ab-main{display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1 1 auto}.fs-allergy-banner .ab-ico{flex:0 0 24px;height:24px;border-radius:8px;background:#dc2626;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}.fs-allergy-banner .ab-txt{min-width:0;flex:1 1 auto}.fs-allergy-banner .ab-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13px;line-height:1.3;color:#991b1b}.fs-allergy-banner .ab-sub{font-size:11.5px;color:#b91c1c;margin-top:2px;line-height:1.35}.fs-allergy-banner .ab-edit{flex:0 0 auto;border:1.5px solid #fca5a5;background:#fff;color:#b91c1c;border-radius:9px;padding:5px 9px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11.5px;cursor:pointer;white-space:nowrap}.fs-allergy-banner .ab-edit:hover{background:#fee2e2}.fs-allergy-banner.nkda{background:#ecfdf5;border-color:#6ee7b7;color:#065f46;box-shadow:none;align-items:center;padding:8px 12px}.fs-allergy-banner.nkda .ab-ico{background:#059669}.fs-allergy-banner.nkda .ab-title{color:#065f46;font-size:12.5px}.fs-allergy-banner.nkda .ab-edit{border-color:#a7f3d0;color:#047857}.fs-allergy-badge{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11px;line-height:1.35}.fs-chip-grid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.fs-chip{border:1.5px solid var(--line,#d9e6ea);background:#fff;color:var(--text,#12303a);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}.fs-chip[aria-pressed='true']{background:#fef2f2;border-color:#dc2626;color:#991b1b}.fs-chip.nkda-chip[aria-pressed='true']{background:#ecfdf5;border-color:#059669;color:#065f46}.fs-allergy-add{display:flex;gap:6px;margin-top:6px}.fs-allergy-add input{flex:1 1 auto;min-width:0;border:1.5px solid var(--line,#d9e6ea);border-radius:11px;padding:8px 10px;font:inherit;font-size:13.5px}.header-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}.fs-bell-btn{position:relative;flex:0 0 34px;width:34px;height:34px;border-radius:11px;padding:0;cursor:pointer;display:grid;place-items:center;color:var(--teal-dark,#0b7f7e);background:var(--teal-soft,#f0fbfb);border:1.5px solid var(--line,#dbe7ea)}.fs-bell-btn:hover{background:var(--teal-light,#e0f7f6);border-color:var(--teal,#0ea5a4)}.fs-bell-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#dc2626;color:#fff;font-family:var(--font-head,'Prompt',sans-serif);font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;line-height:1}.fs-bell-badge[hidden]{display:none!important}.fs-push-banner{position:absolute;top:54px;left:10px;right:10px;z-index:65;background:rgba(15,35,44,.96);color:#fff;border-radius:18px;padding:11px 12px;box-shadow:0 14px 32px rgba(9,25,34,.35);display:flex;align-items:flex-start;gap:10px;transform:translateY(-130%);opacity:0;transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .22s;cursor:pointer;backdrop-filter:blur(8px)}.fs-push-banner.show{transform:translateY(0);opacity:1}.fs-push-ico{flex:0 0 34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#0ea5a4,#2563eb);display:grid;place-items:center;color:#fff}.fs-push-body{flex:1 1 auto;min-width:0}.fs-push-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#94d2d1;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;margin-bottom:2px}.fs-push-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13px;line-height:1.25;color:#fff}.fs-push-msg{font-size:12px;color:#d6e4e8;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fs-push-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-top:2px}.fs-push-view{border:0;background:#0ea5a4;color:#fff;border-radius:9px;padding:5px 9px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:11.5px;cursor:pointer}.fs-push-x{border:0;background:rgba(255,255,255,.14);color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center}.fs-notif-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}.fs-notif-item{border:1.5px solid var(--line,#d9e6ea);border-radius:14px;padding:10px 12px;background:#fff}.fs-notif-item.unread{background:#f0fbfb;border-color:#99e0df}.fs-notif-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.fs-notif-cat{font-family:var(--font-head,'Prompt',sans-serif);font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}.fs-notif-cat.appt{background:#e0f7f6;color:#0b7f7e}.fs-notif-cat.recall{background:#fef3c7;color:#b45309}.fs-notif-cat.clinic{background:#e6efff;color:#1d4ed8}.fs-notif-time{font-size:11px;color:var(--muted,#6b7f88)}.fs-notif-title{font-family:var(--font-head,'Prompt',sans-serif);font-weight:700;font-size:13.5px;color:var(--text,#12303a)}.fs-notif-msg{font-size:12.5px;color:#3d5660;margin-top:2px;line-height:1.4}.fs-notif-cta{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 12px;border-radius:10px;background:linear-gradient(135deg,#0ea5a4,#2563eb);color:#fff;text-decoration:none;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:12px}.fs-push-presets{display:flex;flex-direction:column;gap:8px;margin:8px 0 10px}.fs-push-preset{width:100%;text-align:left;border:1.5px solid var(--line,#d9e6ea);background:#fff;border-radius:13px;padding:10px 12px;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.fs-push-preset[aria-pressed='true']{border-color:#0ea5a4;background:#f0fbfb;box-shadow:0 0 0 2px rgba(14,165,164,.2)}.fs-push-preset b{display:block;font-family:var(--font-head,'Prompt',sans-serif);font-size:13.5px;color:var(--text,#12303a)}.fs-push-preset small{display:block;font-size:12px;color:var(--muted,#6b7f88);margin-top:2px}.fs-push-btn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--teal,#0ea5a4);background:#fff;color:var(--teal-dark,#0b7f7e);border-radius:12px;padding:7px 11px;font-family:var(--font-head,'Prompt',sans-serif);font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}.fs-push-btn:hover{background:var(--teal-soft,#f0fbfb)}";
+    document.head.appendChild(s);
+  }
+  var openCount = 0;
+  function open(o) {
+    ensureCss();
+    var host = document.querySelector(".screen") || document.body;
+    var opener = document.activeElement;
+    var back = document.createElement("div");
+    back.className = "fs-back" + (o.modal ? " modal" : "");
+    var tid = "fs-t" + (++openCount);
+    var acts = (o.actions || []).map(function (a) {
+      if (a.href) return '<a class="fs-btn ' + (a.cls || "") + '" data-fs-act="' + a.id + '" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : "") + ">" + esc(L(a.label)) + "</a>";
+      return '<button type="button" class="fs-btn ' + (a.cls || "") + '" data-fs-act="' + a.id + '">' + esc(L(a.label)) + "</button>";
+    }).join("");
+    back.innerHTML = '<div class="fs-panel" role="dialog" aria-modal="true" aria-labelledby="' + tid + '">' +
+      (o.modal ? "" : '<div class="fs-handle" aria-hidden="true"></div>') +
+      '<h2 id="' + tid + '">' + esc(L(o.title)) + "</h2>" + (o.sub ? '<p class="fs-sub">' + esc(L(o.sub)) + "</p>" : "") +
+      '<div class="fs-body">' + (o.html || "") + "</div>" +
+      (acts ? '<div class="fs-actions' + ((o.actions || []).length === 1 ? " one" : "") + '">' + acts + "</div>" : "") + "</div>";
+    host.appendChild(back);
+    var panel = back.firstChild;
+    var api = { el: panel, back: back, close: close, q: function (s) { return panel.querySelector(s); } };
+    function close() {
+      if (!back.parentNode) return;
+      back.parentNode.removeChild(back);
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
+      if (o.onClose) o.onClose();
+    }
+    function focusables() { return Array.prototype.filter.call(panel.querySelectorAll("a[href],button,input,select,textarea,[tabindex='0']"), function (el) { return !el.disabled && el.offsetParent !== null; }); }
+    function onKey(ev) {
+      if (!back.parentNode) return;
+      if (ev.key === "Escape") { ev.stopPropagation(); close(); }
+      else if (ev.key === "Tab") {
+        var f = focusables(); if (!f.length) return;
+        var i = f.indexOf(document.activeElement);
+        ev.preventDefault();
+        f[(i + (ev.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      }
+    }
+    document.addEventListener("keydown", onKey, true);
+    back.addEventListener("click", function (ev) {
+      if (ev.target === back) { close(); return; }
+      var b = ev.target.closest("[data-fs-act]");
+      if (!b || b.disabled) return;
+      var id = b.getAttribute("data-fs-act");
+      if (id === "close") { close(); return; }
+      if (o.onAction) { var keep = o.onAction(id, api, b, ev); if (keep === true) return; }
+      if (b.tagName !== "A") close(); else setTimeout(close, 0);
+    });
+    if (o.onOpen) o.onOpen(api);
+    var first = panel.querySelector(o.focus || "input,select,[data-fs-act]");
+    if (first) first.focus({ preventScroll: true });
+    return api;
+  }
+
+  function copy(text) {
+    function done() { toast({ th: "คัดลอกแล้ว: " + text, en: "Copied: " + text }); }
+    try {
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta); done();
+    }
+  }
+  function download(name, text, mime) {
+    var blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a"); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function dial(phone, who) {
+    var num = String(phone).replace(/x/gi, "0").replace(/[^\d+]/g, "");
+    if (num.charAt(0) === "0") num = "+66" + num.slice(1);
+    var a = document.createElement("a"); a.href = "tel:" + num; a.style.display = "none";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    toast({ th: "กำลังโทรหา " + (who || "") + " " + phone, en: "Calling " + (who || "") + " " + phone });
+  }
+
+  /* ---------- clinic info ---------- */
+  var CLINIC = {
+    name: { th: "คลินิกทันตกรรมฟ้าใส", en: "Fahsai Dental Clinic" },
+    phone: "02-123-4567", tel: "+6621234567", line: "@smilewell",
+    addr: { th: "123 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110", en: "123 Sukhumvit Road, Khlong Toei, Bangkok 10110" },
+    hours: { th: "จันทร์–เสาร์ 09:00–19:00 น. · ปิดวันอาทิตย์", en: "Mon–Sat 09:00–19:00 · Closed on Sundays" },
+    maps: "https://www.google.com/maps/search/?api=1&query=Fahsai+Dental+Clinic+Sukhumvit+Bangkok"
+  };
+  function qr() {
+    var h = "", seed = 7;
+    for (var i = 0; i < 81; i++) {
+      var r = Math.floor(i / 9), c = i % 9;
+      var finder = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+      var on = finder ? !(r % 8 === 1 || c % 8 === 1) || (r === 1 && c === 1) || (r === 1 && c === 7) || (r === 7 && c === 1) : ((seed = (seed * 37 + 11) % 101) % 3 !== 0);
+      h += "<i" + (on ? "" : ' class="o"') + "></i>";
+    }
+    return '<div class="fs-qr" role="img" aria-label="QR LINE ' + CLINIC.line + '">' + h + "</div>";
+  }
+  function contact(kind) {
+    if (kind === "line") {
+      open({
+        title: { th: "ติดต่อผ่าน LINE", en: "Contact via LINE" },
+        sub: { th: "แอดไลน์คลินิกเพื่อสอบถามหรือเลื่อนนัด", en: "Add the clinic on LINE to ask or reschedule" },
+        html: qr() + '<div class="fs-copy"><div><small>LINE Official Account</small><b>' + CLINIC.line + '</b></div><button type="button" class="fs-btn sm" data-fs-act="copy">' + esc(L({ th: "คัดลอก", en: "Copy" })) + "</button></div>",
+        actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "open", cls: "line", label: { th: "เปิด LINE", en: "Open LINE" }, href: "https://line.me/R/ti/p/" + CLINIC.line, blank: true }],
+        onAction: function (id) { if (id === "copy") { copy(CLINIC.line); return true; } if (id === "open") toast({ th: "กำลังเปิด LINE " + CLINIC.line, en: "Opening LINE " + CLINIC.line }); }
+      });
+    } else if (kind === "dir") {
+      open({
+        title: { th: "เส้นทางไปคลินิก", en: "Directions to the clinic" },
+        sub: CLINIC.name,
+        html: '<div class="fs-map" role="img" aria-label="' + esc(L({ th: "แผนที่ตัวอย่าง", en: "Map placeholder" })) + '"><span class="pin" aria-hidden="true"></span><span class="lbl">' + esc(L(CLINIC.name)) + "</span></div>" +
+          '<div class="fs-copy"><div><small>' + esc(L({ th: "ที่อยู่", en: "Address" })) + "</small><b>" + esc(L(CLINIC.addr)) + '</b></div><button type="button" class="fs-btn sm" data-fs-act="copy">' + esc(L({ th: "คัดลอก", en: "Copy" })) + "</button></div>" +
+          '<div class="fs-row"><span>' + esc(L({ th: "เวลาทำการ", en: "Opening hours" })) + "</span><b>" + esc(L(CLINIC.hours)) + "</b></div>" +
+          '<div class="fs-row"><span>' + esc(L({ th: "การเดินทาง", en: "Getting there" })) + "</span><b>" + esc(L({ th: "BTS อโศก ทางออก 2 เดิน 5 นาที · มีที่จอดรถ", en: "BTS Asok exit 2, 5-min walk · Parking available" })) + "</b></div>",
+        actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "maps", cls: "primary", label: { th: "เปิด Google Maps", en: "Open Google Maps" }, href: CLINIC.maps, blank: true }],
+        onAction: function (id) { if (id === "copy") { copy(L(CLINIC.addr)); return true; } }
+      });
+    }
+  }
+
+  /* ---------- patients (staff) ---------- */
+  var PATIENTS = [
+    { hn: "HN-2569-0001", th: "สมชาย มหาธาดา", en: "Somchai Mahathada", phone: "08x-xxx-0001" },
+    { hn: "HN-2569-0002", th: "สุดา แก้วมณี", en: "Suda Kaewmanee", phone: "08x-xxx-0002" },
+    { hn: "HN-2569-0003", th: "อนุชา ทองดี", en: "Anucha Thongdee", phone: "08x-xxx-0003" },
+    { hn: "HN-2569-0004", th: "พิมพ์ชนก ศรีสุข", en: "Pimchanok Srisuk", phone: "08x-xxx-0004" },
+    { hn: "HN-2569-0005", th: "กิตติพงษ์ วงศ์ใหญ่", en: "Kittipong Wongyai", phone: "08x-xxx-0005" },
+    { hn: "HN-2569-0006", th: "นภัสสร จันทร์เพ็ญ", en: "Napatsorn Janpen", phone: "08x-xxx-0006" },
+    { hn: "HN-2569-0007", th: "ธนภัทร บุญมี", en: "Thanaphat Boonmee", phone: "08x-xxx-0007" },
+    { hn: "HN-2569-0008", th: "วราภรณ์ อินทร์แก้ว", en: "Waraporn Inkaew", phone: "08x-xxx-0008" }
+  ];
+  function patients() {
+    function list(q) {
+      q = (q || "").trim().toLowerCase(); var qn = q.replace(/[\s-]/g, "");
+      var rows = PATIENTS.filter(function (p) { return !q || p.th.toLowerCase().indexOf(q) >= 0 || p.en.toLowerCase().indexOf(q) >= 0 || p.hn.toLowerCase().replace(/-/g, "").indexOf(qn) >= 0; });
+      if (!rows.length) return '<li class="fs-empty">' + esc(L({ th: "ไม่พบผู้ป่วย", en: "No patients found" })) + "</li>";
+      return rows.map(function (p) {
+        var nb = p.hn === "HN-2569-0001" ? bookings().length : 0;
+        return '<li><button type="button" class="fs-item" data-fs-act="pick" data-hn="' + p.hn + '"><span class="fs-av" aria-hidden="true">' + esc(L(p).charAt(0)) + "</span>" +
+          "<span><b>" + esc(L(p)) + "</b><small>" + p.hn + " · " + esc(p.phone) + (nb ? " · " + esc(L({ th: "จองใหม่ " + nb + " นัด", en: nb + " new booking(s)" })) : "") + "</small></span>" +
+          '<span class="go">' + esc(L({ th: "แผนผังฟัน ›", en: "Chart ›" })) + "</span></button></li>";
+      }).join("");
+    }
+    open({
+      title: { th: "ผู้ป่วย", en: "Patients" },
+      sub: { th: "ค้นหาแล้วแตะเพื่อเปิดแผนผังฟันของผู้ป่วย", en: "Search, then tap to open the patient's tooth chart" },
+      html: '<label class="fs-field"><span>' + esc(L({ th: "ค้นหาชื่อหรือเลข HN", en: "Search name or HN" })) + '</span><input type="search" id="fsPatQ" autocomplete="off" placeholder="' + esc(L({ th: "เช่น สมชาย หรือ 0003", en: "e.g. Somchai or 0003" })) + '"></label>' +
+        '<ul class="fs-list" id="fsPatList" aria-live="polite">' + list("") + "</ul>",
+      actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }],
+      onOpen: function (api) { api.q("#fsPatQ").addEventListener("input", function () { api.q("#fsPatList").innerHTML = list(this.value); }); },
+      onAction: function (id, api, b) { if (id === "pick") { location.href = "dental_odontogram_staff.html?hn=" + encodeURIComponent(b.getAttribute("data-hn")); } }
+    });
+  }
+
+  /* ---------- settings (staff) ---------- */
+  var SETTINGS = [
+    { id: "newBooking", on: true, th: "แจ้งเตือนเมื่อมีการจองใหม่", en: "Alert on new bookings", dth: "แสดงการแจ้งเตือนเมื่อผู้ป่วยจองผ่านแอป", den: "Show an alert when a patient books in the app" },
+    { id: "sound", on: false, th: "เสียงแจ้งเตือน", en: "Notification sound", dth: "เล่นเสียงเมื่อมีการแจ้งเตือน", den: "Play a sound for alerts" },
+    { id: "autoSms", on: true, th: "ส่ง SMS เตือนนัดอัตโนมัติ", en: "Automatic SMS reminders", dth: "ส่งก่อนถึงวันนัด 1 วัน", den: "Sent 1 day before the appointment" },
+    { id: "autoConfirm", on: false, th: "ยืนยันนัดตรวจสุขภาพอัตโนมัติ", en: "Auto-confirm check-ups", dth: "นัดตรวจสุขภาพไม่ต้องรอเจ้าหน้าที่ยืนยัน", den: "Check-up bookings skip staff confirmation" }
+  ];
+  function settingsVal() { var s = store.get("settings", {}); var o = {}; SETTINGS.forEach(function (x) { o[x.id] = s[x.id] === undefined ? x.on : !!s[x.id]; }); return o; }
+  function settings() {
+    var v = settingsVal(), l = lang();
+    var html = SETTINGS.map(function (x) {
+      return '<div class="fs-sw"><label for="fsSet-' + x.id + '"><b>' + esc(x[l]) + "</b><small>" + esc(l === "th" ? x.dth : x.den) + '</small></label><input type="checkbox" role="switch" class="fs-switch" id="fsSet-' + x.id + '" data-set="' + x.id + '"' + (v[x.id] ? " checked" : "") + "></div>";
+    }).join("") +
+      '<div class="fs-field" style="margin-top:12px"><span>' + esc(L({ th: "ภาษา", en: "Language" })) + '</span><div class="fs-seg" role="group"><button type="button" data-fs-act="lang-th" aria-pressed="' + (l === "th") + '">ไทย</button><button type="button" data-fs-act="lang-en" aria-pressed="' + (l === "en") + '">English</button></div></div>' +
+      '<button type="button" class="fs-reset-link" data-fs-act="reset">' + esc(L({ th: "รีเซ็ตข้อมูลเดโม", en: "Reset demo data" })) + "</button>";
+    open({
+      title: { th: "ตั้งค่า", en: "Settings" }, sub: { th: "บันทึกไว้ในเครื่องนี้", en: "Saved on this device" }, html: html,
+      actions: [{ id: "close", label: { th: "เสร็จสิ้น", en: "Done" }, cls: "primary" }],
+      onOpen: function (api) {
+        api.el.addEventListener("change", function (ev) {
+          var c = ev.target.closest("[data-set]"); if (!c) return;
+          var o = {}; o[c.getAttribute("data-set")] = c.checked; store.merge("settings", o);
+          var x = SETTINGS.filter(function (s) { return s.id === c.getAttribute("data-set"); })[0];
+          toast({ th: x.th + ": " + (c.checked ? "เปิด" : "ปิด"), en: x.en + ": " + (c.checked ? "on" : "off") });
+        });
+      },
+      onAction: function (id, api) {
+        if (id === "lang-th" || id === "lang-en") {
+          var b = document.querySelector('.lang-toggle button[data-lang="' + id.slice(5) + '"]');
+          api.close(); if (b) b.click(); settings(); return true;
+        }
+        if (id === "reset") { api.close(); reset(); return true; }
+      }
+    });
+  }
+
+  /* ---------- booking terms ---------- */
+  function terms() {
+    open({
+      modal: true,
+      title: { th: "ข้อกำหนดและเงื่อนไขการนัดหมาย", en: "Booking Terms & Conditions" },
+      html: '<ol class="fs-terms">' + [
+        { th: "กรุณามาถึงก่อนเวลานัด 10–15 นาที เพื่อลงทะเบียน", en: "Please arrive 10–15 minutes early to check in." },
+        { th: "หากต้องการเลื่อนหรือยกเลิก แจ้งล่วงหน้าอย่างน้อย 24 ชั่วโมง ผ่านแอป โทร 02-123-4567 หรือ LINE", en: "Reschedule or cancel at least 24 hours ahead in the app, by phone (02-123-4567) or LINE." },
+        { th: "นัดจะมีสถานะ \"รอยืนยัน\" จนกว่าเจ้าหน้าที่จะยืนยัน และคลินิกจะส่ง SMS แจ้ง", en: "Bookings stay \"Pending\" until staff confirm them; the clinic will send an SMS." },
+        { th: "ราคาที่แสดงเป็นราคาเริ่มต้น ค่าใช้จ่ายจริงขึ้นกับการตรวจของทันตแพทย์", en: "Prices shown are starting prices; the final cost depends on the dentist's examination." },
+        { th: "ข้อมูลส่วนตัวใช้เพื่อการนัดหมายและการรักษาเท่านั้น ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล", en: "Personal data is used only for appointments and treatment, in line with Thailand's PDPA." }
+      ].map(function (x) { return "<li>" + esc(L(x)) + "</li>"; }).join("") + "</ol>",
+      actions: [{ id: "close", label: { th: "ปิด", en: "Close" } }, { id: "accept", cls: "primary", label: { th: "ยอมรับ", en: "Accept" } }],
+      onAction: function (id) {
+        if (id === "accept") {
+          var c = document.getElementById("terms");
+          if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+          toast({ th: "ยอมรับข้อกำหนดแล้ว", en: "Terms accepted" });
+        }
+      }
+    });
+  }
+
+  /* ---------- balance reminder (staff/admin) ---------- */
+  function remind(onSent) {
+    if (!balance()) { toast({ th: "ไม่มียอดค้างชำระแล้ว ผู้ป่วยชำระครบ", en: "Nothing outstanding: the patient has paid in full" }); return; }
+    var channel = "line";
+    function msg() {
+      return L({ th: "เรียน คุณสมชาย มหาธาดา (HN-2569-0001)\nคลินิกทันตกรรมฟ้าใสขอแจ้งยอดค้างชำระ ฿9,000\n• INV-2026-0015 ฿4,500\n• INV-2026-0014 ฿4,500\nกำหนดชำระ 31 ธ.ค. 2569 ชำระได้ในแอปเมนู \"ประวัติ\"",
+                 en: "Dear Somchai Mahathada (HN-2569-0001),\nFahsai Dental Clinic would like to remind you of an outstanding balance of ฿9,000:\n• INV-2026-0015 ฿4,500\n• INV-2026-0014 ฿4,500\nDue 31 Dec 2026. You can pay in the app under \"Records\"." });
+    }
+    open({
+      modal: true,
+      title: { th: "ส่งแจ้งเตือนยอดค้างชำระ", en: "Send balance reminder" },
+      sub: { th: "ตรวจสอบข้อความก่อนส่ง", en: "Review the message before sending" },
+      html: '<div class="fs-field"><span>' + esc(L({ th: "ช่องทาง", en: "Channel" })) + '</span><div class="fs-seg" role="group"><button type="button" data-fs-act="ch-line" aria-pressed="true">LINE</button><button type="button" data-fs-act="ch-sms" aria-pressed="false">SMS</button></div></div>' +
+        '<div class="fs-field"><span>' + esc(L({ th: "ตัวอย่างข้อความ", en: "Message preview" })) + '</span><div class="fs-msg" id="fsMsg">' + esc(msg()) + "</div></div>",
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "send", cls: "primary", label: { th: "ยืนยันส่ง", en: "Confirm & send" } }],
+      onAction: function (id, api, b) {
+        if (id === "ch-line" || id === "ch-sms") {
+          channel = id.slice(3);
+          api.el.querySelectorAll("[data-fs-act^=ch-]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+          return true;
+        }
+        if (id === "send") {
+          var log = store.get("reminders", []); log.push({ at: new Date().toISOString(), channel: channel, amount: 9000 }); store.set("reminders", log);
+          toast({ th: "ส่งแจ้งเตือน ฿9,000 ทาง " + channel.toUpperCase() + " ถึงคุณสมชายแล้ว", en: "฿9,000 reminder sent to Somchai via " + channel.toUpperCase() });
+          if (onSent) onSent(channel);
+        }
+      }
+    });
+  }
+
+  /* ---------- reset demo data ---------- */
+  function reset() {
+    open({
+      modal: true,
+      title: { th: "รีเซ็ตข้อมูลเดโม?", en: "Reset demo data?" },
+      sub: { th: "ล้างการจอง การชำระเงิน แผนผังฟัน การตั้งค่า และข้อมูลที่บันทึกไว้ทั้งหมด (smilewell-*) เพื่อเริ่มเดโมใหม่", en: "Clears bookings, payments, charts, settings and all saved data (smilewell-*) so the demo can be rerun." },
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "go", cls: "danger", label: { th: "รีเซ็ต", en: "Reset" } }],
+      onAction: function (id) {
+        if (id !== "go") return;
+        var ks = [];
+        try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PFX) === 0) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+        toast({ th: "รีเซ็ตข้อมูลเดโมแล้ว", en: "Demo data reset" });
+        setTimeout(function () { location.href = location.pathname; }, 700);
+      }
+    });
+  }
+
+  /* ---------- delegation ---------- */
+  var swallowClick = 0;
+  document.addEventListener("click", function (ev) {
+    if (swallowClick && Date.now() - swallowClick < 700) { ev.preventDefault(); ev.stopImmediatePropagation(); swallowClick = 0; return; }
+    var el = ev.target.closest ? ev.target.closest("[data-fs]") : null;
+    if (!el) return;
+    var k = el.getAttribute("data-fs");
+    if (k === "call") {           // keep the native tel: link, skip the old toast handler
+      ev.stopImmediatePropagation();
+      toast({ th: "กำลังโทรหาคลินิก " + CLINIC.phone, en: "Calling the clinic " + CLINIC.phone });
+      return;
+    }
+    var fn = { line: function () { contact("line"); }, dir: function () { contact("dir"); }, patients: patients, settings: settings, terms: terms, reset: reset, notifs: openNotifCenter, "push-send": function () { openPushSender(); } }[k];
+    if (!fn) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    fn();
+  }, true);
+  var lpTimer = null;
+  document.addEventListener("pointerdown", function (ev) {
+    var logo = ev.target.closest ? ev.target.closest(".brand-logo") : null;
+    if (!logo) return;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () { swallowClick = Date.now(); reset(); }, 1200);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(lpTimer); }, true); });
+  window.addEventListener("storage", function (ev) { if (ev.key && ev.key.indexOf(PFX) === 0 && ev.key !== PFX + "lang" && window.FS.onSync) window.FS.onSync(ev.key); });
+
+
+  /* ---------- Drug Allergies (smilewell-allergies) ---------- */
+  var ALLERGY_PRESETS = [
+    { id: "penicillin", th: "เพนิซิลลิน", en: "Penicillin", severity: "high", rth: "ผื่นลมพิษ/หายใจติดขัด", ren: "Rash & dyspnea" },
+    { id: "amoxicillin", th: "อะม็อกซีซิลลิน", en: "Amoxicillin", severity: "high", rth: "ผื่นแพ้ยา/บวม", ren: "Allergic rash & swelling" },
+    { id: "sulfa", th: "ยาซัลฟา", en: "Sulfa", severity: "high", rth: "ผื่นผิวหนังรุนแรง", ren: "Severe skin rash" },
+    { id: "aspirin", th: "แอสไพริน", en: "Aspirin", severity: "medium", rth: "เลือดออกง่าย/ระคายกระเพาะ", ren: "Bleeding / GI irritation" },
+    { id: "ibuprofen", th: "ไอบูโพรเฟน (NSAIDs)", en: "Ibuprofen (NSAIDs)", severity: "medium", rth: "ระคายเคืองกระเพาะ", ren: "GI irritation" },
+    { id: "lidocaine", th: "ยาชาลิโดเคน", en: "Lidocaine", severity: "high", rth: "ใจสั่น/เวียนศีรษะ", ren: "Palpitations / dizziness" },
+    { id: "latex", th: "ยางลาเท็กซ์", en: "Latex", severity: "medium", rth: "ผื่นสัมผัส/คัน", ren: "Contact rash / itching" }
+  ];
+  function allergySeed(hn) {
+    if (!hn || hn === "HN-2569-0001") {
+      return { nkda: false, items: [ALLERGY_PRESETS[0], ALLERGY_PRESETS[4]].map(function (x) { return Object.assign({}, x); }) };
+    }
+    return { nkda: true, items: [] };
+  }
+  function getAllergies(hn) {
+    var k = hn || "HN-2569-0001";
+    var m = store.get("allergies", null);
+    if (!m || typeof m !== "object" || !m[k]) return allergySeed(k);
+    var rec = m[k];
+    if (!Array.isArray(rec.items)) rec.items = [];
+    return rec;
+  }
+  function setAllergies(hn, rec) {
+    var k = hn || "HN-2569-0001";
+    var m = store.get("allergies", {}) || {};
+    m[k] = { nkda: !!rec.nkda || !rec.items.length, items: rec.nkda ? [] : rec.items.slice() };
+    store.set("allergies", m);
+    if (window.FS && window.FS.onSync) window.FS.onSync(PFX + "allergies");
+    return m[k];
+  }
+  function allergyBannerHtml(hn, opts) {
+    opts = opts || {};
+    var k = hn || "HN-2569-0001";
+    var rec = getAllergies(k);
+    var l = lang();
+    var editBtn = opts.edit ? '<button type="button" class="ab-edit" data-fs-allergy-edit="' + esc(k) + '" aria-label="' + esc(l === "en" ? "Edit drug allergies" : "แก้ไขประวัติแพ้ยา") + '">' + esc(l === "en" ? "Edit" : "แก้ไข") + "</button>" : "";
+    if (rec.nkda || !rec.items.length) {
+      return '<div class="fs-allergy-banner nkda" role="status" data-allergy-hn="' + esc(k) + '"><div class="ab-main"><span class="ab-ico" aria-hidden="true">✓</span><div class="ab-txt"><div class="ab-title">' +
+        esc(l === "en" ? "NKDA — No Known Drug Allergies" : "NKDA — ไม่พบประวัติแพ้ยา") + "</div></div></div>" + editBtn + "</div>";
+    }
+    var names = rec.items.map(function (it) { return L(it); }).join(", ");
+    var reacts = rec.items.map(function (it) { var r = l === "en" ? (it.ren || it.rth || "") : (it.rth || it.ren || ""); return r ? L(it) + ": " + r : ""; }).filter(Boolean).join(" · ");
+    return '<div class="fs-allergy-banner" role="alert" data-allergy-hn="' + esc(k) + '"><div class="ab-main"><span class="ab-ico" aria-hidden="true">!</span><div class="ab-txt"><div class="ab-title">' +
+      esc((l === "en" ? "⚠️ Drug Allergy: " : "⚠️ แพ้ยา: ") + names) + "</div>" +
+      (reacts ? '<div class="ab-sub">' + esc(reacts) + "</div>" : "") + "</div></div>" + editBtn + "</div>";
+  }
+  function allergyBadgeHtml(hn) {
+    var rec = getAllergies(hn || "HN-2569-0001");
+    if (rec.nkda || !rec.items.length) return "";
+    var names = rec.items.map(function (it) { return L(it); }).join(", ");
+    return '<div class="fs-allergy-badge" role="note">' + esc((lang() === "en" ? "⚠️ Allergy: " : "⚠️ แพ้ยา: ") + names) + "</div>";
+  }
+  function openAllergyEditor(hn, onDone) {
+    var k = hn || "HN-2569-0001";
+    var cur = getAllergies(k);
+    var st = { nkda: !!cur.nkda || !cur.items.length, items: cur.items.map(function (x) { return Object.assign({}, x); }) };
+    function hasId(id) { return st.items.some(function (x) { return x.id === id; }); }
+    function chipsHtml() {
+      var l = lang();
+      var h = '<div class="fs-chip-grid">';
+      h += '<button type="button" class="fs-chip nkda-chip" data-fs-act="nkda" aria-pressed="' + (st.nkda && !st.items.length) + '">' + esc(l === "en" ? "✓ No Known Drug Allergies (NKDA)" : "✓ ไม่มีประวัติแพ้ยา (NKDA)") + "</button>";
+      ALLERGY_PRESETS.forEach(function (p) {
+        h += '<button type="button" class="fs-chip" data-fs-act="tog" data-aid="' + p.id + '" aria-pressed="' + (!st.nkda && hasId(p.id)) + '">' + esc(L(p)) + "</button>";
+      });
+      st.items.forEach(function (it) {
+        if (!ALLERGY_PRESETS.some(function (p) { return p.id === it.id; })) {
+          h += '<button type="button" class="fs-chip" data-fs-act="tog" data-aid="' + esc(it.id) + '" aria-pressed="true">' + esc(L(it)) + " ×</button>";
+        }
+      });
+      return h + "</div>";
+    }
+    var html = '<div id="fsAlChips">' + chipsHtml() + '</div>' +
+      '<div class="fs-allergy-add"><input type="text" id="fsAlCustom" maxlength="50" placeholder="' + esc(L({ th: "เพิ่มยาที่แพ้อื่น ๆ (ไม่บังคับ)", en: "Add other allergy (optional)" })) + '" aria-label="' + esc(L({ th: "เพิ่มยาที่แพ้อื่น ๆ", en: "Add other allergy" })) + '">' +
+      '<button type="button" class="fs-btn sm" data-fs-act="addcustom">' + esc(L({ th: "+ เพิ่ม", en: "+ Add" })) + "</button></div>";
+    open({
+      title: { th: "แก้ไขประวัติการแพ้ยา", en: "Edit Drug Allergies" },
+      sub: { th: "แตะเลือกได้เลย ไม่ต้องพิมพ์ · ซิงก์อัตโนมัติทั้งฝั่งคนไข้และคลินิก", en: "Tap to toggle · Syncs live between patient & clinic" },
+      html: html,
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "save", cls: "primary", label: { th: "บันทึกประวัติแพ้ยา", en: "Save Allergies" } }],
+      onAction: function (id, api, b) {
+        if (id === "nkda") {
+          st.nkda = true; st.items = [];
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "tog") {
+          var aid = b.getAttribute("data-aid");
+          if (hasId(aid)) {
+            st.items = st.items.filter(function (x) { return x.id !== aid; });
+            if (!st.items.length) st.nkda = true;
+          } else {
+            var p = ALLERGY_PRESETS.filter(function (x) { return x.id === aid; })[0];
+            if (p) { st.nkda = false; st.items.push(Object.assign({}, p)); }
+          }
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "addcustom") {
+          var inp = api.q("#fsAlCustom");
+          var val = (inp.value || "").trim();
+          if (!val) return true;
+          st.nkda = false;
+          st.items.push({ id: "c-" + Date.now().toString(36), th: val, en: val, severity: "medium", rth: "แจ้งโดยผู้ป่วย/คลินิก", ren: "Reported" });
+          inp.value = "";
+          api.q("#fsAlChips").innerHTML = chipsHtml();
+          return true;
+        }
+        if (id === "save") {
+          setAllergies(k, st);
+          toast(st.nkda || !st.items.length ? { th: "บันทึกแล้ว: ไม่พบประวัติแพ้ยา (NKDA)", en: "Saved: No Known Drug Allergies (NKDA)" } : { th: "อัปเดตประวัติแพ้ยาแล้ว (" + st.items.length + " รายการ)", en: "Drug allergies updated (" + st.items.length + ")" });
+          if (onDone) onDone();
+        }
+      }
+    });
+  }
+  var allergiesApi = { PRESETS: ALLERGY_PRESETS, get: getAllergies, set: setAllergies, bannerHtml: allergyBannerHtml, badgeHtml: allergyBadgeHtml, openEditor: openAllergyEditor };
+
+  /* ---------- In-App Push Notifications (smilewell-notifications) ---------- */
+  function seedNotifs() {
+    return [
+      { id: "n-seed-1", cat: "appt", unread: true, unseen: true,
+        th: "แจ้งเตือนนัดหมายล่วงหน้า", en: "Appointment Reminder",
+        bth: "นัดตรวจกับ ทพญ. ปวีณา ศรีสุข พรุ่งนี้ 10:00 น. (ห้อง 2)",
+        ben: "Appointment with Dr. Paweena Srisuk tomorrow at 10:00 (Room 2)",
+        timeTh: "วันนี้ 09:00 น.", timeEn: "Today, 09:00", cta: null },
+      { id: "n-seed-2", cat: "recall", unread: true, unseen: false,
+        th: "ถึงรอบตรวจสุขภาพฟันและขูดหินปูน 6 เดือน", en: "6-Month Checkup & Scaling Recall",
+        bth: "ครบ 6 เดือนแล้ว แนะนำจองคิวขูดหินปูนเพื่อสุขภาพเหงือกที่ดี",
+        ben: "It's been 6 months — book a scaling checkup to keep your gums healthy.",
+        timeTh: "เมื่อวาน 14:30 น.", timeEn: "Yesterday, 14:30", cta: "dental_booking_flow.html" }
+    ];
+  }
+  function notifList() {
+    var list = store.get("notifications", null);
+    if (!Array.isArray(list)) { list = seedNotifs(); store.set("notifications", list); }
+    return list;
+  }
+  function unreadCount() { return notifList().filter(function (n) { return n.unread; }).length; }
+  function syncBell() {
+    var c = unreadCount();
+    document.querySelectorAll("[data-fs-bell-badge]").forEach(function (el) {
+      el.textContent = c > 9 ? "9+" : String(c);
+      el.hidden = c === 0;
+    });
+  }
+  function pushNotif(item) {
+    var list = notifList();
+    var now = new Date();
+    var hh = pad(now.getHours()), mm = pad(now.getMinutes());
+    var rec = Object.assign({
+      id: "n-" + Date.now().toString(36) + Math.floor(Math.random() * 99),
+      cat: "clinic", unread: true, unseen: true,
+      timeTh: "เมื่อสักครู่ (" + hh + ":" + mm + " น.)", timeEn: "Just now (" + hh + ":" + mm + ")"
+    }, item);
+    list.unshift(rec);
+    store.set("notifications", list);
+    syncBell();
+    try {
+      if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
+        new window.Notification(L(rec), { body: lang() === "en" ? rec.ben : rec.bth });
+      }
+    } catch (e) {}
+    return rec;
+  }
+  function markAllRead() {
+    var list = notifList().map(function (n) { return Object.assign({}, n, { unread: false, unseen: false }); });
+    store.set("notifications", list);
+    syncBell();
+  }
+  var bannerTimer = null;
+  function showPushBanner(item) {
+    if (!item) return;
+    var host = document.querySelector(".screen") || document.body;
+    var old = host.querySelector(".fs-push-banner");
+    if (old) old.remove();
+    var el = document.createElement("div");
+    el.className = "fs-push-banner";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    var l = lang();
+    var catLabel = { appt: { th: "แจ้งเตือนนัดหมาย", en: "Appointment" }, recall: { th: "นัดตรวจซ้ำ 6 เดือน", en: "6-Mo Recall" }, clinic: { th: "คลินิกทันตกรรมฟ้าใส", en: "Fahsai Clinic" } }[item.cat] || { th: "แจ้งเตือน", en: "Notification" };
+    el.innerHTML =
+      '<div class="fs-push-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2c-1.6-1.1-3.6-1.4-5.2-.6C4.7 3.7 3.6 6 4 8.6c.3 2 1 3.4 1.4 5.3.4 2 .5 4.4 1.2 6.3.4 1.1 1.6 1.3 2.1.2.6-1.3.7-3.4 1.3-4.6.4-.8 1.2-1.2 2-1.2s1.6.4 2 1.2c.6 1.2.7 3.3 1.3 4.6.5 1.1 1.7.9 2.1-.2.7-1.9.8-4.3 1.2-6.3.4-1.9 1.1-3.3 1.4-5.3.4-2.6-.7-4.9-2.8-6-1.6-.8-3.6-.5-5.2.6z"/></svg></div>' +
+      '<div class="fs-push-body"><div class="fs-push-top"><span>' + esc(L(catLabel)) + '</span><span>' + esc(l === "en" ? "now" : "ตอนนี้") + '</span></div><div class="fs-push-title">' + esc(L(item)) + '</div><div class="fs-push-msg">' + esc(l === "en" ? item.ben : item.bth) + '</div></div>' +
+      '<div class="fs-push-acts"><button type="button" class="fs-push-view">' + esc(l === "en" ? "View" : "ดู") + '</button><button type="button" class="fs-push-x" aria-label="' + esc(l === "en" ? "Dismiss" : "ปิด") + '">×</button></div>';
+    host.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add("show"); });
+    function dismiss() { el.classList.remove("show"); setTimeout(function () { if (el.parentNode) el.remove(); }, 280); }
+    el.querySelector(".fs-push-x").addEventListener("click", function (ev) { ev.stopPropagation(); dismiss(); });
+    el.addEventListener("click", function () { dismiss(); openNotifCenter(); });
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(dismiss, 5500);
+  }
+  function checkUnseen() {
+    var list = notifList();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) { if (list[i].unseen) { idx = i; break; } }
+    if (idx >= 0) {
+      var target = Object.assign({}, list[idx]);
+      list[idx].unseen = false;
+      store.set("notifications", list);
+      showPushBanner(target);
+    }
+    syncBell();
+  }
+  function openNotifCenter() {
+    var CAT = { appt: { th: "นัดหมาย", en: "Appointment" }, recall: { th: "นัดตรวจซ้ำ 6 เดือน", en: "6-Mo Recall" }, clinic: { th: "คลินิก", en: "Clinic" } };
+    function renderItems() {
+      var list = notifList(), l = lang();
+      if (!list.length) return '<p style="color:var(--muted);text-align:center;padding:18px 0">' + esc(l === "en" ? "No notifications" : "ไม่มีการแจ้งเตือน") + "</p>";
+      return '<ul class="fs-notif-list">' + list.map(function (n) {
+        var c = CAT[n.cat] || CAT.clinic;
+        var ctaHtml = "";
+        if (n.cta === "dental_booking_flow.html") {
+          ctaHtml = '<a class="fs-notif-cta" href="dental_booking_flow.html">' + esc(l === "en" ? "Book Now →" : "จองนัดเลย →") + "</a>";
+        } else if (n.cta === "dental_payment.html") {
+          ctaHtml = '<a class="fs-notif-cta" href="dental_payment.html">' + esc(l === "en" ? "View Balance →" : "ดูยอดชำระ →") + "</a>";
+        }
+        return '<li class="fs-notif-item' + (n.unread ? " unread" : "") + '"><div class="fs-notif-head"><span class="fs-notif-cat ' + esc(n.cat || "clinic") + '">' + esc(L(c)) + '</span><span class="fs-notif-time">' + esc(l === "en" ? (n.timeEn || "") : (n.timeTh || "")) + '</span></div><div class="fs-notif-title">' + esc(L(n)) + '</div><div class="fs-notif-msg">' + esc(l === "en" ? n.ben : n.bth) + "</div>" + ctaHtml + "</li>";
+      }).join("") + "</ul>";
+    }
+    open({
+      title: { th: "การแจ้งเตือน (App Push)", en: "Notifications (App Push)" },
+      sub: { th: "แจ้งเตือนนัดหมายและนัดตรวจซ้ำ 6 เดือนในแอปโดยตรง", en: "In-app appointment & 6-month recall alerts" },
+      html: '<div id="fsNotifWrap">' + renderItems() + "</div>",
+      actions: [
+        { id: "markread", label: { th: "อ่านทั้งหมดแล้ว", en: "Mark all read" } },
+        { id: "testpush", cls: "primary", label: { th: "ทดสอบ Push แจ้งเตือน", en: "Test Push" } }
+      ],
+      onAction: function (id, api) {
+        if (id === "markread") {
+          markAllRead();
+          api.q("#fsNotifWrap").innerHTML = renderItems();
+          toast({ th: "ทำเครื่องหมายว่าอ่านทั้งหมดแล้ว", en: "All notifications marked read" });
+          return true;
+        }
+        if (id === "testpush") {
+          var item = pushNotif({
+            cat: "recall",
+            th: "ถึงรอบตรวจสุขภาพฟัน 6 เดือน (ทดสอบ Push)",
+            en: "6-Month Checkup Recall (Test Push)",
+            bth: "คลินิกทันตกรรมฟ้าใสแนะนำจองคิวขูดหินปูนและตรวจช่องปาก",
+            ben: "Fahsai Dental Clinic recommends booking your 6-month scaling checkup.",
+            cta: "dental_booking_flow.html"
+          });
+          item.unseen = false;
+          var list = notifList(); if (list[0]) { list[0].unseen = false; store.set("notifications", list); }
+          api.close();
+          setTimeout(function () { showPushBanner(item); }, 180);
+          return true;
+        }
+      }
+    });
+  }
+  var PUSH_PRESETS = [
+    { id: "appt1d", cat: "appt",
+      th: "แจ้งเตือนนัดล่วงหน้า 1 วัน", en: "1-Day Appointment Reminder",
+      bth: "เตือนนัดตรวจกับ ทพญ. ปวีณา ศรีสุข พรุ่งนี้ 10:00 น. กรุณามาก่อนเวลา 10 นาที",
+      ben: "Reminder: Appointment with Dr. Paweena Srisuk tomorrow at 10:00. Please arrive 10 mins early.", cta: null },
+    { id: "recall6m", cat: "recall",
+      th: "แจ้งเตือนนัดตรวจซ้ำ/ขูดหินปูน 6 เดือน", en: "6-Month Recall Reminder",
+      bth: "ครบ 6 เดือนแล้ว แนะนำจองคิวตรวจสุขภาพฟันและขูดหินปูนที่คลินิกทันตกรรมฟ้าใส",
+      ben: "It's been 6 months! Book your checkup & scaling visit at Fahsai Dental Clinic.", cta: "dental_booking_flow.html" },
+    { id: "balance", cat: "clinic",
+      th: "แจ้งเตือนยอดค้างชำระ", en: "Balance Reminder",
+      bth: "แจ้งยอดค้างชำระ ฿9,000 สามารถตรวจสอบและชำระเงินผ่านแอปได้ทันที",
+      ben: "Reminder of ฿9,000 outstanding balance. Review and pay directly in the app.", cta: "dental_payment.html" }
+  ];
+  function openPushSender(opts) {
+    opts = opts || {};
+    var pName = opts.patientName || L(PATIENTS[0]);
+    var sel = opts.preset || "appt1d";
+    function presetsHtml() {
+      var l = lang();
+      return '<div class="fs-push-presets">' + PUSH_PRESETS.map(function (p) {
+        return '<button type="button" class="fs-push-preset" data-fs-act="psel" data-pid="' + p.id + '" aria-pressed="' + (p.id === sel) + '"><span><b>' + esc(L(p)) + '</b><small>' + esc(l === "en" ? p.ben : p.bth) + "</small></span></button>";
+      }).join("") + "</div>";
+    }
+    open({
+      title: { th: "ส่ง Push แจ้งเตือนในแอป", en: "Send In-App Push" },
+      sub: { th: "ส่งตรงเข้าแอปคนไข้ (" + pName + ") โดยไม่ต้องใช้ LINE", en: "Push directly to patient's app (" + pName + ") — no LINE required" },
+      html: '<div id="fsPushPresets">' + presetsHtml() + "</div>",
+      actions: [{ id: "close", label: { th: "ยกเลิก", en: "Cancel" } }, { id: "send", cls: "primary", label: { th: "ส่ง Push เลย", en: "Send App Push" } }],
+      onAction: function (id, api, b) {
+        if (id === "psel") {
+          sel = b.getAttribute("data-pid");
+          api.q("#fsPushPresets").innerHTML = presetsHtml();
+          return true;
+        }
+        if (id === "send") {
+          var p = PUSH_PRESETS.filter(function (x) { return x.id === sel; })[0] || PUSH_PRESETS[0];
+          pushNotif({
+            cat: p.cat, th: p.th, en: p.en,
+            bth: p.bth + (pName ? " · " + pName : ""),
+            ben: p.ben + (pName ? " · " + pName : ""),
+            cta: p.cta, patient: pName
+          });
+          toast({ th: "ส่ง Push แจ้งเตือนเข้าแอปคนไข้แล้ว", en: "In-app Push notification sent to patient" });
+          if (opts.onSent) opts.onSent(p);
+        }
+      }
+    });
+  }
+  var notifsApi = { list: notifList, unreadCount: unreadCount, push: pushNotif, markAllRead: markAllRead, openCenter: openNotifCenter, showBanner: showPushBanner, checkUnseen: checkUnseen, syncBell: syncBell, openSender: openPushSender };
+
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-fs-allergy-edit]") : null;
+    if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    openAllergyEditor(b.getAttribute("data-fs-allergy-edit"));
+  });
+
+  ensureCss();
+  window.FS = {
+    store: store, lang: lang, L: L, esc: esc, pad: pad, dkey: dkey, parseDate: parseDate, fmtDate: fmtDate, baht: baht,
+    seedKey: seedKey, bookings: bookings, addBooking: addBooking, updateBooking: updateBooking, setOv: setOv, applyOv: applyOv,
+    patchAppt: patchAppt, bookingToAppt: bookingToAppt, paid: paid, balance: balance,
+    toast: toast, open: open, copy: copy, download: download, dial: dial, contact: contact, patients: patients,
+    settings: settings, settingsVal: settingsVal, terms: terms, remind: remind, reset: reset, PATIENTS: PATIENTS, CLINIC: CLINIC, allergies: allergiesApi, notifs: notifsApi, onSync: null
+  };
+})();
+</script>
+
+
+
+
+
+
+<script>
+/* [Inventory] Medicine & Medical Supplies Stock — state in localStorage "smilewell-inventory" (seeded on first load). */
+(function () {
+  "use strict";
+  var KEY = "smilewell-inventory";
+  var TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
+  var CATS = [
+    { id: "all", th: "ทั้งหมด", en: "All" },
+    { id: "medicine", th: "ยา", en: "Medicine" },
+    { id: "material", th: "วัสดุทันตกรรม", en: "Dental Materials" },
+    { id: "consumable", th: "อุปกรณ์สิ้นเปลือง", en: "Consumables" },
+    { id: "equipment", th: "เครื่องมือแพทย์", en: "Equipment" }
+  ];
+  var UNITS = {
+    pack: { th: "แผง", en: "packs" }, cartridge: { th: "หลอด", en: "cartridges" }, bottle: { th: "ขวด", en: "bottles" },
+    syringe: { th: "หลอด", en: "syringes" }, bag: { th: "ถุง", en: "bags" }, box: { th: "กล่อง", en: "boxes" }, pcs: { th: "ชิ้น", en: "pcs" }
+  };
+  var REASONS = {
+    out: [{ id: "treat", th: "ใช้รักษาคนไข้", en: "Patient Treatment" }, { id: "room", th: "เติมห้องตรวจ", en: "Restock Room" }, { id: "damage", th: "ตัดชำรุด-หมดอายุ", en: "Damaged-Expired" }],
+    in: [{ id: "po", th: "รับของตาม PO", en: "PO Delivery" }, { id: "room", th: "เติมห้องตรวจ", en: "Restock Room" }, { id: "damage", th: "ตัดชำรุด-หมดอายุ", en: "Damaged-Expired" }]
+  };
+  var STAFF = [{ th: "ปรียา แสงทอง", en: "Preeya Saengthong" }, { th: "คุณบริหาร ใจดี", en: "Boriharn Jaidee" }];
+  function seed() {
+    var items = [
+      { id: "IT-001", th: "Amoxicillin 500mg", en: "Amoxicillin 500mg", cat: "medicine", unit: "pack", qty: 120, min: 30, cost: 45, lot: "AMX-2604A", exp: "2027-08-15", sup: "องค์การเภสัชกรรม / GPO" },
+      { id: "IT-002", th: "Ibuprofen 400mg", en: "Ibuprofen 400mg", cat: "medicine", unit: "pack", qty: 85, min: 25, cost: 38, lot: "IBU-2603C", exp: "2027-05-20", sup: "องค์การเภสัชกรรม / GPO" },
+      { id: "IT-003", th: "Articaine 4% + Epinephrine (ยาชาเฉพาะที่)", en: "Articaine 4% + Epinephrine (local anesthetic)", cat: "medicine", unit: "cartridge", qty: 14, min: 20, cost: 65, lot: "ART-2511B", exp: "2027-03-10", sup: "Septodont" },
+      { id: "IT-004", th: "Chlorhexidine 0.12% Mouthwash", en: "Chlorhexidine 0.12% Mouthwash", cat: "medicine", unit: "bottle", qty: 28, min: 15, cost: 120, lot: "CHX-2602D", exp: "2027-06-30", sup: "Denticon" },
+      { id: "IT-005", th: "3M Filtek Composite Resin A2 (วัสดุอุดฟัน)", en: "3M Filtek Composite Resin A2 (filling material)", cat: "material", unit: "syringe", qty: 3, min: 6, cost: 1450, lot: "FTK-2601A", exp: "2027-09-01", sup: "3M Thailand" },
+      { id: "IT-006", th: "Etching Gel 37% Phosphoric Acid", en: "Etching Gel 37% Phosphoric Acid", cat: "material", unit: "syringe", qty: 9, min: 5, cost: 290, lot: "ETC-2507E", exp: "2027-01-08", sup: "Denticon" },
+      { id: "IT-007", th: "Alginate Impression Powder (ผงพิมพ์ปาก)", en: "Alginate Impression Powder", cat: "material", unit: "bag", qty: 11, min: 6, cost: 340, lot: "ALG-2605F", exp: "2027-04-12", sup: "Zhermack" },
+      { id: "IT-008", th: "Nitrile Exam Gloves Size M (ถุงมือตรวจโรค)", en: "Nitrile Exam Gloves Size M", cat: "consumable", unit: "box", qty: 4, min: 10, cost: 185, lot: "GLV-2606M", exp: "2028-01-01", sup: "Sri Trang Gloves" },
+      { id: "IT-009", th: "Autoclave Sterilization Pouch (ซองนึ่งฆ่าเชื้อ)", en: "Autoclave Sterilization Pouch", cat: "consumable", unit: "box", qty: 18, min: 8, cost: 260, lot: "STP-2608G", exp: "2028-06-01", sup: "Denticon" },
+      { id: "IT-010", th: "High-Speed Handpiece Cartridge (หัวกรอความเร็วสูง)", en: "High-Speed Handpiece Cartridge", cat: "equipment", unit: "pcs", qty: 4, min: 2, cost: 3200, lot: "HSP-2602H", exp: "", sup: "NSK Dental" }
+    ];
+    var log = [
+      { at: "2026-12-18T16:20:00", type: "out", id: "IT-005", qty: 2, staff: 0, reason: "treat" },
+      { at: "2026-12-18T10:05:00", type: "out", id: "IT-003", qty: 6, staff: 0, reason: "room" },
+      { at: "2026-12-17T14:40:00", type: "in", id: "IT-001", qty: 50, staff: 1, reason: "po" },
+      { at: "2026-12-16T09:15:00", type: "out", id: "IT-008", qty: 3, staff: 0, reason: "room" },
+      { at: "2026-12-15T11:30:00", type: "in", id: "IT-009", qty: 10, staff: 1, reason: "po" }
+    ];
+    return { items: items, log: log, seq: 11 };
+  }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.items)) { s.log = s.log || []; return s; } } catch (e) {}
+    var d = seed(); save(d); return d;
+  }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  var DB = load();
+
+  var $ = function (id) { return document.getElementById(id); };
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(th, en) { return lang() === "en" ? en : th; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function num(n) { return Math.round(n).toLocaleString("en-US"); }
+  function baht(n) { return "฿" + num(n); }
+  function unit(u) { return UNITS[u] ? UNITS[u][lang()] : u; }
+  function catName(c) { var x = CATS.filter(function (k) { return k.id === c; })[0]; return x ? x[lang()] : c; }
+  function name(it) { return lang() === "en" ? (it.en || it.th) : (it.th || it.en); }
+  var MON = { th: ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."], en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] };
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmtD(s) { if (!s) return "N/A"; var p = s.split("-").map(Number); var l = lang(); return p[2] + " " + MON[l][p[1] - 1] + " " + (l === "th" ? p[0] + 543 : p[0]); }
+  function fmtDT(iso) { var d = new Date(iso), l = lang(); return d.getDate() + " " + MON[l][d.getMonth()] + " " + (l === "th" ? d.getFullYear() + 543 : d.getFullYear()) + " · " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + (l === "th" ? " น." : ""); }
+  function daysTo(s) { if (!s) return null; var p = s.split("-").map(Number); return Math.round((new Date(p[0], p[1] - 1, p[2]) - TODAY) / 86400000); }
+  function isLow(it) { return it.qty <= it.min; }
+  function isExp(it) { var d = daysTo(it.exp); return d !== null && d <= 30; }
+  function reasonLabel(r) { var all = REASONS.out.concat(REASONS.in).concat([{ id: "new", th: "เพิ่มรายการใหม่", en: "New item" }, { id: "reorder", th: "สั่งซื้อด่วน (PO)", en: "Quick Reorder (PO)" }]); var x = all.filter(function (k) { return k.id === r; })[0]; return x ? x[lang()] : r; }
+
+  var tt = null;
+  function toast(msg, err) { var el = $("toast"); if (!el) return; el.textContent = msg; el.classList.toggle("error", !!err); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600); }
+
+  var V = { tab: "stock", cat: "all", kpi: "all", q: "" };
+
+  function stats() {
+    var items = DB.items;
+    return {
+      total: items.length,
+      low: items.filter(isLow).length,
+      exp: items.filter(isExp).length,
+      value: items.reduce(function (s, i) { return s + i.qty * i.cost; }, 0)
+    };
+  }
+  function renderKpis() {
+    var s = stats();
+    var k = [
+      { id: "all", cls: "", lbl: tx("รายการทั้งหมด", "Total Items"), val: num(s.total), sub: tx("รายการในคลัง", "items in stock") },
+      { id: "low", cls: "low", lbl: tx("ใกล้หมด", "Low Stock"), val: num(s.low), sub: tx("คงเหลือ ≤ จุดสั่งซื้อ", "qty ≤ min qty") },
+      { id: "exp", cls: "exp", lbl: tx("ใกล้หมดอายุ", "Expiring ≤30d"), val: num(s.exp), sub: tx("ภายใน 30 วัน", "within 30 days") },
+      { id: "value", cls: "val", lbl: tx("มูลค่าสต็อก", "Stock Value"), val: baht(s.value), sub: tx("ตามราคาทุน", "at unit cost") }
+    ];
+    $("invKpis").innerHTML = k.map(function (x) {
+      return '<button type="button" class="inv-kpi ' + x.cls + '" data-kpi="' + x.id + '" aria-pressed="' + (V.kpi === x.id) + '"><span class="k-lbl">' + esc(x.lbl) + '</span><span class="k-val" id="kpi-' + x.id + '">' + esc(x.val) + '</span><span class="k-sub">' + esc(x.sub) + "</span></button>";
+    }).join("");
+    var alertEl = $("invAlert");
+    if (s.low || s.exp) {
+      alertEl.className = "inv-alert";
+      alertEl.innerHTML = '<span class="a-ico" aria-hidden="true">!</span><div class="a-txt"><b>' + esc(tx("แจ้งเตือนสต็อก", "Stock alert")) + '</b>' +
+        esc(tx("ใกล้หมด " + s.low + " รายการ · ใกล้หมดอายุ " + s.exp + " รายการ", s.low + " low stock · " + s.exp + " expiring soon")) + '</div>' +
+        (s.low ? '<button type="button" id="invPoBtn">' + esc(tx("ออกใบสั่งซื้อด่วน", "Quick Reorder (PO)")) + "</button>" : "");
+    } else {
+      alertEl.className = "inv-alert ok";
+      alertEl.innerHTML = '<span class="a-ico" aria-hidden="true">✓</span><div class="a-txt"><b>' + esc(tx("สต็อกปกติ", "Stock OK")) + "</b>" + esc(tx("ไม่มีรายการใกล้หมดหรือใกล้หมดอายุ", "No low-stock or expiring items")) + "</div>";
+    }
+  }
+  function renderCats() {
+    $("invCats").innerHTML = CATS.map(function (c) {
+      var n = c.id === "all" ? DB.items.length : DB.items.filter(function (i) { return i.cat === c.id; }).length;
+      return '<button type="button" data-cat="' + c.id + '" aria-pressed="' + (V.cat === c.id) + '">' + esc(c[lang()]) + " (" + n + ")</button>";
+    }).join("");
+  }
+  function filtered() {
+    var q = V.q.trim().toLowerCase();
+    return DB.items.filter(function (it) {
+      if (V.cat !== "all" && it.cat !== V.cat) return false;
+      if (V.kpi === "low" && !isLow(it)) return false;
+      if (V.kpi === "exp" && !isExp(it)) return false;
+      if (q && (it.th + " " + it.en + " " + (it.lot || "") + " " + (it.sup || "")).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function renderList() {
+    var list = filtered();
+    if (!list.length) { $("invList").innerHTML = '<li class="inv-empty">' + esc(tx("ไม่พบรายการที่ตรงกับเงื่อนไข", "No items match")) + "</li>"; return; }
+    $("invList").innerHTML = list.map(function (it) {
+      var low = isLow(it), exp = isExp(it), d = daysTo(it.exp);
+      return '<li class="inv-item ' + (low ? "low" : exp ? "exp" : "") + '" data-id="' + it.id + '">' +
+        '<div class="inv-top"><span class="inv-ico" aria-hidden="true">' + ({ medicine: "💊", material: "🦷", consumable: "🧤", equipment: "🛠️" }[it.cat] || "📦") + '</span>' +
+        '<div class="inv-name"><b>' + esc(name(it)) + '</b><small>' + esc(tx("ขั้นต่ำ ", "Min ") + it.min + " " + unit(it.unit) + " · " + baht(it.cost) + "/" + unit(it.unit)) + '</small></div>' +
+        '<div class="inv-qty"><b class="iv-q">' + num(it.qty) + '</b><small>' + esc(unit(it.unit)) + '</small></div></div>' +
+        '<div class="inv-meta"><span class="inv-tag cat">' + esc(catName(it.cat)) + '</span>' +
+        (it.lot ? '<span class="inv-tag">Lot ' + esc(it.lot) + "</span>" : "") +
+        '<span class="inv-tag' + (exp ? " exp" : "") + '">' + esc(tx("หมดอายุ ", "Exp ") + fmtD(it.exp) + (exp ? (d < 0 ? tx(" (หมดอายุแล้ว)", " (expired)") : tx(" (อีก " + d + " วัน)", " (" + d + "d)")) : "")) + "</span>" +
+        (low ? '<span class="inv-tag low">' + esc(tx("ใกล้หมด", "Low stock")) + "</span>" : "") +
+        (it.sup ? '<span class="inv-tag">' + esc(it.sup) + "</span>" : "") + "</div>" +
+        '<div class="inv-acts"><button type="button" class="disp" data-disp="' + it.id + '">− ' + esc(tx("เบิกใช้", "Dispense")) + '</button><button type="button" class="in" data-in="' + it.id + '">+ ' + esc(tx("รับเข้า", "Stock In")) + "</button></div></li>";
+    }).join("");
+  }
+  function renderLog() {
+    var log = DB.log.slice().sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    if (!log.length) { $("mvList").innerHTML = '<li class="inv-empty">' + esc(tx("ยังไม่มีประวัติ", "No movements yet")) + "</li>"; return; }
+    $("mvList").innerHTML = log.map(function (m) {
+      var it = DB.items.filter(function (i) { return i.id === m.id; })[0];
+      var sign = m.type === "out" ? "−" : "+";
+      var typeLbl = { out: tx("เบิกใช้", "Dispense"), in: tx("รับเข้า", "Stock In"), po: tx("รับเข้าตาม PO", "PO restock"), add: tx("เพิ่มรายการ", "Added item") }[m.type] || m.type;
+      var st = STAFF[m.staff || 0];
+      return '<li class="mv"><span class="mv-q ' + m.type + '">' + sign + num(m.qty) + '</span><div class="mv-body"><b>' + esc(it ? name(it) : m.id) + '</b><small>' + esc(typeLbl + " · " + reasonLabel(m.reason) + " · " + st[lang()]) + '</small><small>' + esc(fmtDT(m.at)) + (it ? " · " + esc(tx("คงเหลือ ", "balance ") + num(m.balance != null ? m.balance : it.qty) + " " + unit(it.unit)) : "") + "</small></div></li>";
+    }).join("");
+  }
+  function renderTabs() {
+    document.querySelectorAll(".inv-tabs [data-tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === V.tab)); });
+    $("tabStock").hidden = V.tab !== "stock";
+    $("tabLog").hidden = V.tab !== "log";
+  }
+  function renderAll() {
+    document.documentElement.lang = lang();
+    document.querySelectorAll("[data-th][data-en]").forEach(function (el) { el.innerHTML = el.getAttribute("data-" + lang()); });
+    document.querySelectorAll("[data-ph-th]").forEach(function (el) { el.setAttribute("placeholder", el.getAttribute("data-ph-" + lang())); });
+    document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang())); });
+    renderKpis(); renderCats(); renderList(); renderLog(); renderTabs();
+    if (S && !ov.hidden) renderSheet();
+  }
+
+  /* ---------- sheet ---------- */
+  var screen = document.querySelector(".screen");
+  var ov = document.createElement("div");
+  ov.className = "iv-overlay"; ov.id = "ivOverlay"; ov.hidden = true;
+  ov.innerHTML = '<div class="iv-sheet" role="dialog" aria-modal="true" aria-labelledby="ivTitle"><div class="iv-head"><button type="button" class="back-btn fs-back-btn" id="ivBack" aria-label="ย้อนกลับ" title="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><h2 id="ivTitle"></h2><button type="button" class="iv-x" id="ivClose" aria-label="ปิด">✕</button></div><div class="iv-body" id="ivBody"></div></div>';
+  screen.appendChild(ov);
+  var body = $("ivBody");
+  var S = null;
+  function openOv() { ov.hidden = false; requestAnimationFrame(function () { ov.classList.add("show"); }); }
+  function closeOv() { ov.classList.remove("show"); setTimeout(function () { ov.hidden = true; }, 200); S = null; }
+  $("ivBack").addEventListener("click", closeOv);
+  $("ivClose").addEventListener("click", closeOv);
+  ov.addEventListener("click", function (e) { if (e.target === ov) closeOv(); });
+  function setTitle(th, en) { $("ivTitle").textContent = tx(th, en); $("ivBack").setAttribute("aria-label", tx("ย้อนกลับ", "Back")); }
+  function item(id) { return DB.items.filter(function (i) { return i.id === id; })[0]; }
+
+  function moveSheet(kind, id) {
+    var it = item(id); if (!it) return;
+    S = { kind: kind, id: id, qty: kind === "out" ? 1 : 5, reason: kind === "out" ? "treat" : "po", lot: "", exp: "" };
+    renderSheet(); openOv();
+  }
+  function renderMove() {
+    var it = item(S.id), out = S.kind === "out";
+    setTitle(out ? "เบิกใช้สต็อก" : "รับเข้าสต็อก", out ? "Dispense Stock" : "Stock In");
+    body.innerHTML = '<div class="iv-item"><div><b>' + esc(name(it)) + '</b><small>' + esc(catName(it.cat) + (it.lot ? " · Lot " + it.lot : "") + " · " + tx("ขั้นต่ำ ", "Min ") + it.min) + '</small></div><div class="q" id="ivCurQty">' + num(it.qty) + ' <small style="display:inline">' + esc(unit(it.unit)) + "</small></div></div>" +
+      '<div class="iv-lbl">' + esc(tx("จำนวน (", "Quantity (") + unit(it.unit) + ")") + '</div><div class="iv-chips" id="ivQtyChips">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" data-qty="' + n + '" aria-pressed="' + (S.qty === n) + '">' + n + "</button>"; }).join("") + "</div>" +
+      '<div class="iv-step"><button type="button" id="ivMinus" aria-label="-">−</button><input id="ivQty" inputmode="numeric" value="' + S.qty + '"><button type="button" id="ivPlus" aria-label="+">+</button></div>' +
+      '<div class="iv-lbl">' + esc(tx("เหตุผล", "Reason")) + '</div><div class="iv-chips" id="ivReasons">' + REASONS[S.kind].map(function (r) { return '<button type="button" data-reason="' + r.id + '" aria-pressed="' + (S.reason === r.id) + '">' + esc(r[lang()]) + "</button>"; }).join("") + "</div>" +
+      (out ? "" : '<div class="iv-2"><div class="iv-fld"><label for="ivLot">' + esc(tx("Lot # ใหม่ (ถ้ามี)", "New Lot # (optional)")) + '</label><input id="ivLot" value="' + esc(S.lot) + '" placeholder="' + esc(it.lot || "") + '"></div><div class="iv-fld"><label for="ivExp">' + esc(tx("วันหมดอายุใหม่ (ถ้ามี)", "New expiry (optional)")) + '</label><input id="ivExp" type="date" value="' + esc(S.exp) + '"></div></div>') +
+      '<div class="iv-lbl" id="ivPreview"></div>' +
+      '<button type="button" class="iv-primary ' + (out ? "disp" : "") + '" id="ivConfirm">' + esc(out ? tx("ยืนยันเบิกใช้", "Confirm Dispense") : tx("ยืนยันรับเข้า", "Confirm Stock In")) + "</button>";
+    preview();
+  }
+  function preview() {
+    var it = item(S.id); if (!it || !$("ivPreview")) return;
+    var after = S.kind === "out" ? it.qty - S.qty : it.qty + S.qty;
+    $("ivPreview").textContent = tx("คงเหลือหลังทำรายการ: ", "Balance after: ") + num(Math.max(0, after)) + " " + unit(it.unit);
+    $("ivConfirm").disabled = !(S.qty > 0) || (S.kind === "out" && S.qty > it.qty);
+  }
+  function addSheet() {
+    S = { kind: "add" };
+    renderSheet(); openOv();
+  }
+  function renderAdd() {
+    setTitle("เพิ่มรายการใหม่", "Add New Item");
+    var cats = CATS.filter(function (c) { return c.id !== "all"; });
+    body.innerHTML = '<div class="iv-fld"><label for="adTh">' + esc(tx("ชื่อรายการ (ไทย)", "Item name (Thai)")) + '</label><input id="adTh" placeholder="เช่น ยาชาเฉพาะที่"></div>' +
+      '<div class="iv-fld"><label for="adEn">' + esc(tx("ชื่อรายการ (อังกฤษ)", "Item name (English)")) + '</label><input id="adEn" placeholder="e.g. Local anesthetic"></div>' +
+      '<div class="iv-2"><div class="iv-fld"><label for="adCat">' + esc(tx("หมวดหมู่", "Category")) + '</label><select id="adCat">' + cats.map(function (c) { return '<option value="' + c.id + '">' + esc(c[lang()]) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="iv-fld"><label for="adUnit">' + esc(tx("หน่วย", "Unit")) + '</label><select id="adUnit">' + Object.keys(UNITS).map(function (u) { return '<option value="' + u + '">' + esc(UNITS[u][lang()]) + "</option>"; }).join("") + "</select></div></div>" +
+      '<div class="iv-2"><div class="iv-fld"><label for="adQty">' + esc(tx("จำนวนเริ่มต้น", "Initial qty")) + '</label><input id="adQty" inputmode="numeric" value="10"></div>' +
+      '<div class="iv-fld"><label for="adMin">' + esc(tx("จุดสั่งซื้อ (ขั้นต่ำ)", "Min qty")) + '</label><input id="adMin" inputmode="numeric" value="5"></div></div>' +
+      '<div class="iv-2"><div class="iv-fld"><label for="adCost">' + esc(tx("ราคาทุน/หน่วย (฿)", "Unit cost (฿)")) + '</label><input id="adCost" inputmode="decimal" value="100"></div>' +
+      '<div class="iv-fld"><label for="adLot">Lot #</label><input id="adLot" placeholder="LOT-0000"></div></div>' +
+      '<div class="iv-2"><div class="iv-fld"><label for="adExp">' + esc(tx("วันหมดอายุ", "Expiry date")) + '</label><input id="adExp" type="date"></div>' +
+      '<div class="iv-fld"><label for="adSup">' + esc(tx("ผู้จำหน่าย", "Supplier")) + '</label><input id="adSup"></div></div>' +
+      '<button type="button" class="iv-primary" id="ivAddConfirm">' + esc(tx("บันทึกรายการ", "Save Item")) + "</button>";
+  }
+  function poItems() { return DB.items.filter(isLow); }
+  function suggest(it) { return Math.max(it.min * 2 - it.qty, it.min, 1); }
+  function poSheet() { S = { kind: "po" }; renderSheet(); openOv(); }
+  function renderPo() {
+    setTitle("ใบสั่งซื้อด่วน (PO)", "Quick Reorder (PO)");
+    var list = poItems();
+    var total = list.reduce(function (s, it) { return s + suggest(it) * it.cost; }, 0);
+    body.innerHTML = '<p class="iv-lbl" style="margin-top:0">' + esc(tx("รายการที่คงเหลือถึงจุดสั่งซื้อ พร้อมจำนวนแนะนำให้สั่งเพิ่ม", "Items at or below min qty with suggested reorder quantity")) + "</p>" +
+      (list.length ? '<ul class="po-list" id="poList">' + list.map(function (it) { return '<li><div><b>' + esc(name(it)) + '</b><small>' + esc(tx("คงเหลือ ", "Left ") + it.qty + " / " + tx("ขั้นต่ำ ", "min ") + it.min + " " + unit(it.unit) + (it.sup ? " · " + it.sup : "")) + '</small></div><div class="r">+' + suggest(it) + " " + esc(unit(it.unit)) + "<small>" + baht(suggest(it) * it.cost) + "</small></div></li>"; }).join("") + "</ul>" +
+      '<div class="po-total"><span>' + esc(tx("ประมาณการค่าใช้จ่ายรวม", "Estimated total cost")) + '</span><span id="poTotal">' + baht(total) + "</span></div>" +
+      '<button type="button" class="iv-primary" id="poCreate">' + esc(tx("สร้างใบสั่งซื้อ (PO)", "Create PO")) + "</button>" +
+      '<button type="button" class="iv-primary" id="poConfirm" style="background:linear-gradient(120deg,#059669,#0ea5a4)">' + esc(tx("ยืนยันสั่งซื้อและรับเข้าสต็อก", "Confirm PO & Restock")) + "</button>"
+      : '<p class="inv-empty">' + esc(tx("ไม่มีรายการที่ต้องสั่งซื้อ", "Nothing to reorder")) + "</p>");
+  }
+  function renderSheet() { if (!S) return; if (S.kind === "add") renderAdd(); else if (S.kind === "po") renderPo(); else renderMove(); body.scrollTop = 0; }
+
+  body.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !S) return;
+    if (b.hasAttribute("data-qty")) { S.qty = +b.getAttribute("data-qty"); $("ivQty").value = S.qty; body.querySelectorAll("[data-qty]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); preview(); return; }
+    if (b.id === "ivMinus" || b.id === "ivPlus") { S.qty = Math.max(1, S.qty + (b.id === "ivPlus" ? 1 : -1)); $("ivQty").value = S.qty; syncChips(); preview(); return; }
+    if (b.hasAttribute("data-reason")) { S.reason = b.getAttribute("data-reason"); body.querySelectorAll("[data-reason]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); return; }
+    if (b.id === "ivConfirm") { confirmMove(); return; }
+    if (b.id === "ivAddConfirm") { confirmAdd(); return; }
+    if (b.id === "poCreate") { toast(tx("สร้างใบสั่งซื้อ PO-2026-" + String(Date.now()).slice(-4) + " แล้ว ส่งให้ผู้จำหน่ายเรียบร้อย", "PO-2026-" + String(Date.now()).slice(-4) + " created and sent to suppliers")); return; }
+    if (b.id === "poConfirm") { confirmPo(); return; }
+  });
+  function syncChips() { body.querySelectorAll("[data-qty]").forEach(function (x) { x.setAttribute("aria-pressed", String(+x.getAttribute("data-qty") === S.qty)); }); }
+  body.addEventListener("input", function (e) {
+    if (!S) return;
+    if (e.target.id === "ivQty") { S.qty = Math.max(0, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0); syncChips(); preview(); }
+    if (e.target.id === "ivLot") S.lot = e.target.value;
+    if (e.target.id === "ivExp") S.exp = e.target.value;
+  });
+  function logAdd(type, id, qty, reason, balance, staff) { DB.log.push({ at: new Date().toISOString(), type: type, id: id, qty: qty, staff: staff || 0, reason: reason, balance: balance }); }
+  function confirmMove() {
+    var it = item(S.id); if (!it) return;
+    if (!(S.qty > 0)) return;
+    if (S.kind === "out" && S.qty > it.qty) { toast(tx("จำนวนคงเหลือไม่พอ", "Not enough stock"), true); return; }
+    if (S.kind === "out") it.qty -= S.qty; else { it.qty += S.qty; if (S.lot) it.lot = S.lot.trim(); if (S.exp) it.exp = S.exp; }
+    logAdd(S.kind, it.id, S.qty, S.reason, it.qty, S.kind === "out" ? 0 : 1);
+    save(DB);
+    var msg = S.kind === "out" ? tx("เบิกใช้ " + name(it) + " " + S.qty + " " + unit(it.unit) + " แล้ว · คงเหลือ " + it.qty, "Dispensed " + S.qty + " " + unit(it.unit) + " of " + name(it) + " · " + it.qty + " left")
+      : tx("รับเข้า " + name(it) + " " + S.qty + " " + unit(it.unit) + " แล้ว · คงเหลือ " + it.qty, "Stocked in " + S.qty + " " + unit(it.unit) + " of " + name(it) + " · " + it.qty + " left");
+    closeOv(); renderKpis(); renderCats(); renderList(); renderLog(); toast(msg);
+  }
+  function confirmAdd() {
+    var th = $("adTh").value.trim(), en = $("adEn").value.trim();
+    if (!th && !en) { toast(tx("กรุณากรอกชื่อรายการ", "Please enter an item name"), true); return; }
+    var n = function (id, d) { var v = parseFloat($(id).value); return isNaN(v) || v < 0 ? d : v; };
+    var it = { id: "IT-" + String(DB.seq || 11).padStart(3, "0"), th: th || en, en: en || th, cat: $("adCat").value, unit: $("adUnit").value, qty: Math.round(n("adQty", 0)), min: Math.round(n("adMin", 0)), cost: n("adCost", 0), lot: $("adLot").value.trim(), exp: $("adExp").value, sup: $("adSup").value.trim() };
+    DB.seq = (DB.seq || 11) + 1;
+    DB.items.push(it);
+    logAdd("add", it.id, it.qty, "new", it.qty, 1);
+    save(DB); closeOv(); renderKpis(); renderCats(); renderList(); renderLog();
+    toast(tx("เพิ่มรายการ " + it.th + " แล้ว", "Added " + it.en));
+  }
+  function confirmPo() {
+    var list = poItems(); if (!list.length) return;
+    var po = "PO-2026-" + String(Date.now()).slice(-4);
+    list.forEach(function (it) { var q = suggest(it); it.qty += q; DB.log.push({ at: new Date().toISOString(), type: "po", id: it.id, qty: q, staff: 1, reason: "reorder", balance: it.qty, po: po }); });
+    save(DB); V.kpi = "all"; closeOv(); renderKpis(); renderCats(); renderList(); renderLog();
+    toast(tx("ยืนยัน " + po + " และรับเข้าสต็อก " + list.length + " รายการแล้ว", po + " confirmed · restocked " + list.length + " items"));
+  }
+
+  /* ---------- page events ---------- */
+  $("invKpis").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-kpi]"); if (!b) return;
+    var k = b.getAttribute("data-kpi");
+    V.kpi = (k === "value" || V.kpi === k) ? "all" : k;
+    V.tab = "stock"; renderKpis(); renderList(); renderTabs();
+  });
+  $("invAlert").addEventListener("click", function (e) { if (e.target.closest("#invPoBtn")) poSheet(); });
+  $("invCats").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (!b) return; V.cat = b.getAttribute("data-cat"); renderCats(); renderList(); });
+  $("invSearch").addEventListener("input", function (e) { V.q = e.target.value; renderList(); });
+  document.querySelector(".inv-tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (!b) return; V.tab = b.getAttribute("data-tab"); renderTabs(); });
+  $("invList").addEventListener("click", function (e) {
+    var d = e.target.closest("[data-disp]"); if (d) { moveSheet("out", d.getAttribute("data-disp")); return; }
+    var i = e.target.closest("[data-in]"); if (i) moveSheet("in", i.getAttribute("data-in"));
+  });
+  $("invAddBtn").addEventListener("click", addSheet);
+  var fab = $("fabNew");
+  if (fab) { fab.removeAttribute("data-clinic-note"); fab.setAttribute("href", "#"); fab.id = "fabInvAdd"; fab.classList.add("inv-fab"); fab.querySelector("span").setAttribute("data-th", "เพิ่มรายการ"); fab.querySelector("span").setAttribute("data-en", "Add Item"); fab.addEventListener("click", function (e) { e.preventDefault(); addSheet(); }); }
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) {
+    b.addEventListener("click", function () { try { localStorage.setItem("smilewell-lang", b.getAttribute("data-lang")); } catch (e) {} renderAll(); });
+  });
+  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === "smilewell-lang") { DB = load(); renderAll(); } });
+  if (window.FS) FS.onSync = function () { DB = load(); renderAll(); };
+  renderAll();
+})();
+</script>
+<script>
+/* [Back Button] Smart back: go back in history only when the previous page is a same-origin page
+   in the same folder (so /patient/ never leaves to /clinic/ and vice versa); otherwise open the fallback page. */
+(function () {
+  "use strict";
+  var btn = document.getElementById("pageBackBtn");
+  if (!btn) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function sync() { var t = lang() === "en" ? "Back" : "ย้อนกลับ"; btn.setAttribute("aria-label", t); btn.setAttribute("title", t); }
+  sync();
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(sync, 0); }); });
+  window.addEventListener("storage", function (e) { if (e.key === "smilewell-lang") sync(); });
+  function dirOf(p) { return p.replace(/[^\/]*$/, ""); }
+  function canGoBack() {
+    if (!(window.history.length > 1) || !document.referrer) return false;
+    try {
+      var ref = new URL(document.referrer);
+      return ref.origin === location.origin && dirOf(ref.pathname) === dirOf(location.pathname);
+    } catch (e) { return false; }
+  }
+  btn.addEventListener("click", function () {
+    if (canGoBack()) window.history.back();
+    else window.location.href = btn.getAttribute("data-back-fallback");
+  });
+})();
+</script>
+</body>
+</html>
+
+<!--
+  =====================================================================
+  REMAINING PAGES TO BUILD (in order):
+    1. Odontogram (staff-side)
+    2. Profile
+  =====================================================================
+-->
