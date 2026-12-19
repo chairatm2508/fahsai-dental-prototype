@@ -470,6 +470,50 @@
   .nhx-pair .invx-badge { font-size: 11px; padding: 3px 8px; }
   .nhx-card { border-color: #a7c8fb !important; }
   .nhx-badge { background: #dbeafe !important; color: #1d4ed8 !important; }
+
+  /* ---------- [Pricing & Billing] counter checkout queue ---------- */
+  .cq-card { background: var(--card); border: 1.5px solid #b9e6e5; border-radius: 18px; box-shadow: var(--shadow); padding: 12px; margin: 0 0 14px; }
+  .cq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .cq-head h2 { margin: 0; font-family: var(--font-head); font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .cq-list { display: grid; gap: 8px; }
+  .cq-bill { border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: #fff; }
+  .cq-bill.paid { background: #f6fdf9; border-color: #bbf7d0; }
+  .cq-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .cq-top b { font-family: var(--font-head); font-size: 13.5px; display: block; }
+  .cq-top small { display: block; font-size: 11px; color: var(--muted); }
+  .cq-items { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+  .cq-bot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .cq-net small { display: block; font-size: 10.5px; color: var(--muted); }
+  .cq-net b { font-family: var(--font-head); font-size: 18px; color: var(--teal-dark); }
+  .cq-ded { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #1d4ed8; background: #dbeafe; border-radius: 999px; padding: 2px 8px; }
+  .cq-pay { border: 0; border-radius: 12px; padding: 9px 14px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .cq-paidlbl { font-family: var(--font-head); font-weight: 700; font-size: 12.5px; color: #15803d; }
+  .cq-empty { text-align: center; color: var(--muted); font-size: 12.5px; padding: 10px; }
+  .pb-overlay { position: absolute; inset: 0; z-index: 75; background: rgba(9,25,34,.48); display: flex; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity .22s; }
+  .pb-overlay.show { opacity: 1; }
+  .pb-overlay[hidden] { display: none !important; }
+  .pb-sheet { width: 100%; max-height: 94%; background: var(--bg); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; transform: translateY(24px); transition: transform .24s cubic-bezier(.22,1,.36,1); overflow: hidden; }
+  .pb-overlay.show .pb-sheet { transform: translateY(0); }
+  .pb-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .pb-head h2 { margin: 0; font-family: var(--font-head); font-size: 17px; font-weight: 700; flex: 1 1 auto; }
+  .pb-x { border: 0; background: var(--bg); color: var(--text); width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .pb-body { overflow-y: auto; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .pb-btn { width: 100%; border: 0; border-radius: 14px; padding: 14px; font-family: var(--font-head); font-weight: 700; font-size: 15px; color: #fff; cursor: pointer; background: linear-gradient(120deg, var(--teal), var(--blue)); margin-top: 10px; }
+  .pb-card { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); }
+  .pb-items { list-style: none; margin: 6px 0 0; padding: 0; }
+  .pb-items li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .pb-sum { margin-top: 8px; }
+  .pb-sum div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; }
+  .pb-sum .ded { color: #1d4ed8; }
+  .pb-sum .net { border-top: 1.5px solid var(--line); margin-top: 4px; padding-top: 8px; font-family: var(--font-head); font-weight: 700; font-size: 15px; }
+  .pb-sum .net b { color: var(--teal-dark); font-size: 18px; }
+  .pb-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-family: var(--font-head); font-weight: 700; font-size: 11px; white-space: nowrap; }
+  .pb-badge.pending { background: #fef3c7; color: #92600a; }
+  .pb-badge.paid { background: #dcfce7; color: #15803d; }
+  .cq-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .cq-methods button { border: 1.5px solid var(--line); background: #fff; border-radius: 13px; padding: 11px 8px; font-family: var(--font-head); font-weight: 600; font-size: 13px; cursor: pointer; color: var(--text); }
+  .cq-methods button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-dark); }
+  .cq-mlabel { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--font-head); margin: 12px 0 0; }
 </style>
 </head>
 <body>
@@ -506,6 +550,12 @@
 
       
       <main class="content" id="content">
+        <!-- [Pricing & Billing] Counter Checkout Queue -->
+        <section class="cq-card" id="cqSection" aria-labelledby="cqTitleH">
+          <div class="cq-head"><h2 id="cqTitleH">🧾 <span data-th="คิวรอชำระเงินที่เคาน์เตอร์" data-en="Counter Checkout Queue">คิวรอชำระเงินที่เคาน์เตอร์</span></h2><span class="pb-badge pending" id="cqCount">รอชำระ 1</span></div>
+          <div class="cq-list"></div>
+        </section>
+
         <!-- Greeting / staff identity -->
         <section class="greet" aria-labelledby="greetName">
           <div class="avatar" aria-hidden="true" id="greetInitial">ม</div>
@@ -1986,6 +2036,117 @@
   upd();
 })();
 </script>
+
+<script>
+/* [Pricing & Billing] Counter Checkout Queue (smilewell-counter-queue) synced with smilewell-payment */
+(function () {
+  "use strict";
+  var QKEY = "smilewell-counter-queue", PAYKEY = "smilewell-payment", CKEY = "smilewell-payment-config";
+  var sec = document.getElementById("cqSection"); if (!sec) return;
+  var screen = document.querySelector(".screen");
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function baht(n) { return "฿" + Math.round(Number(n) || 0).toLocaleString("en-US"); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function fmtT(iso) { var d = new Date(iso); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + (lang() === "th" ? " น." : ""); }
+  var tt = null;
+  function toast(m) { var el = document.getElementById("toast"); if (!el) return; el.textContent = m; el.classList.remove("error"); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2800); }
+  var SCH = { ucs: { th: "บัตรทอง", en: "UCS" }, sss: { th: "ประกันสังคม", en: "SSS" }, csmbs: { th: "ข้าราชการ", en: "CSMBS" }, self: { th: "ชำระเอง", en: "Self-pay" } };
+  function seed() {
+    var d = new Date(); d.setHours(10, 20, 0, 0);
+    return { seq: 15, bills: [{ id: "INV-2026-0016", at: d.toISOString(), hn: "HN-2569-0007", patientName: "สุภาวดี ใจงาม", patientNameEn: "Supawadee Jaingam", dentist: "ทพญ. ปวีณา ศรีสุข", dentistEn: "Dr. Paweena Srisuk",
+      pricingMode: "fixed", items: [{ name: "ขูดหินปูน / Scaling", proc: "scaling", price: 1200 }, { name: "อุดฟันสีเหมือนฟัน / Composite Filling", proc: "filling", price: 1500 }],
+      subtotal: 2700, nhsoDeduction: 900, nhsoScheme: "sss", authen: "SSS-2569-44109", netTotal: 1800, status: "pending", fromDoctor: false, seed: true }] };
+  }
+  function load() { var q = get(QKEY, null); if (q && Array.isArray(q.bills)) return q; q = seed(); set(QKEY, q); return q; }
+  // sync paid status from patient-side payment (smilewell-payment.invoices / counterBills)
+  function syncPaid(q) {
+    var pay = get(PAYKEY, null) || {}, changed = false;
+    q.bills.forEach(function (b) {
+      if (b.status !== "paid" && ((pay.invoices && pay.invoices[b.id]) || (pay.counterBills && pay.counterBills[b.id] && pay.counterBills[b.id].status === "paid"))) { b.status = "paid"; b.paidVia = b.paidVia || "patient"; changed = true; }
+    });
+    if (changed) set(QKEY, q);
+    return q;
+  }
+  function render() {
+    var q = syncPaid(load());
+    var bills = q.bills.slice().sort(function (a, b) { return (a.status === "paid") - (b.status === "paid") || new Date(b.at) - new Date(a.at); });
+    var pend = bills.filter(function (b) { return b.status !== "paid"; }).length;
+    document.getElementById("cqCount").textContent = tx("รอชำระ " + pend, pend + " pending");
+    sec.querySelector(".cq-list").innerHTML = bills.length ? bills.map(function (b) {
+      var paid = b.status === "paid";
+      var items = b.items.map(function (i) { return esc(i.name); }).join(" · ");
+      return '<div class="cq-bill' + (paid ? " paid" : "") + '" data-bill="' + esc(b.id) + '"><div class="cq-top"><div><b>' + esc(lang() === "en" ? (b.patientNameEn || b.patientName) : b.patientName) + "</b><small>" + esc(b.id + " · " + b.hn + " · " + fmtT(b.at)) + "</small><small>" + esc(tx("ทันตแพทย์: ", "Dentist: ") + (lang() === "en" ? (b.dentistEn || b.dentist) : b.dentist)) + "</small></div>" +
+        '<span class="pb-badge ' + (paid ? "paid" : "pending") + '">' + esc(paid ? tx("ชำระแล้ว ✓", "Paid ✓") : tx("รอชำระ", "Pending")) + "</span></div>" +
+        '<div class="cq-items">' + esc(tx(b.items.length + " รายการ: ", b.items.length + " items: ")) + items + "</div>" +
+        (b.nhsoDeduction > 0 ? '<span class="cq-ded">' + esc(tx("หักสิทธิ์ ", "Benefit ") + (SCH[b.nhsoScheme] ? (lang() === "en" ? SCH[b.nhsoScheme].en : SCH[b.nhsoScheme].th) : "") + " −" + baht(b.nhsoDeduction)) + "</span>" : "") +
+        '<div class="cq-bot"><div class="cq-net"><small>' + esc(tx("ยอดสุทธิที่ต้องชำระ", "Net Payable")) + "</small><b>" + baht(b.netTotal) + "</b></div>" +
+        (paid ? '<span class="cq-paidlbl">' + esc(tx("รับชำระแล้ว", "Payment received") + (b.method ? " · " + methodName(b.method) : "")) + "</span>" : '<button type="button" class="cq-pay" data-cq-pay="' + esc(b.id) + '">' + esc(tx("รับชำระเงิน", "Collect Payment")) + "</button>") + "</div></div>";
+    }).join("") : '<div class="cq-empty">' + esc(tx("ไม่มีบิลรอชำระ", "No bills waiting")) + "</div>";
+  }
+  var METHODS = [["qr", "พร้อมเพย์ QR", "PromptPay QR", "promptpay"], ["credit", "บัตรเครดิต", "Credit Card", "credit"], ["debit", "บัตรเดบิต", "Debit Card", "debit"], ["cash", "เงินสด", "Cash", "cash"]];
+  function enabledMethods() {
+    var c = { promptpay: true, credit: true, debit: true, cash: true };
+    var s = get(CKEY, null); if (s) Object.keys(c).forEach(function (k) { if (typeof s[k] === "boolean") c[k] = s[k]; });
+    var e = METHODS.filter(function (m) { return c[m[3]]; });
+    return e.length ? e : [METHODS[0]];
+  }
+  function methodName(id) { var m = METHODS.filter(function (x) { return x[0] === id; })[0]; return m ? tx(m[1], m[2]) : id; }
+
+  var ov = document.createElement("div");
+  ov.className = "pb-overlay"; ov.id = "cqOverlay"; ov.hidden = true;
+  ov.innerHTML = '<div class="pb-sheet" role="dialog" aria-modal="true" aria-labelledby="cqTitle"><div class="pb-head"><button type="button" class="back-btn fs-back-btn" id="cqBack" aria-label="ย้อนกลับ" title="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><h2 id="cqTitle"></h2><button type="button" class="pb-x" id="cqClose" aria-label="ปิด">✕</button></div><div class="pb-body" id="cqBody"></div></div>';
+  screen.appendChild(ov);
+  var cur = null, method = null;
+  function close() { ov.classList.remove("show"); setTimeout(function () { ov.hidden = true; }, 200); }
+  ov.querySelector("#cqBack").addEventListener("click", close);
+  ov.querySelector("#cqClose").addEventListener("click", close);
+  ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+  function renderSheet() {
+    var b = cur; if (!b) return;
+    var ms = enabledMethods(); if (!method || !ms.some(function (m) { return m[0] === method; })) method = ms[0][0];
+    ov.querySelector("#cqTitle").textContent = tx("รับชำระเงินที่เคาน์เตอร์", "Counter Payment");
+    ov.querySelector("#cqBody").innerHTML = '<div class="pb-card"><div class="cq-top"><div><b>' + esc(lang() === "en" ? (b.patientNameEn || b.patientName) : b.patientName) + "</b><small>" + esc(b.id + " · " + b.hn) + "</small></div></div>" +
+      '<ul class="pb-items">' + b.items.map(function (i) { return "<li><span>" + esc(i.name) + "</span><b>" + baht(i.price) + "</b></li>"; }).join("") + "</ul>" +
+      '<div class="pb-sum"><div><span>' + esc(tx("ยอดรวม", "Subtotal")) + "</span><b>" + baht(b.subtotal) + "</b></div>" +
+      (b.nhsoDeduction > 0 ? '<div class="ded"><span>' + esc(tx("หักสิทธิ์ สปสช. / ประกันสังคม", "NHSO / Insurance Deduction") + (b.authen ? " · " + b.authen : "")) + "</span><b>−" + baht(b.nhsoDeduction) + "</b></div>" : "") +
+      '<div class="net"><span>' + esc(tx("ยอดสุทธิ / Net Payable", "Net Payable")) + '</span><b id="cqNet">' + baht(b.netTotal) + "</b></div></div></div>" +
+      '<p class="cq-mlabel">' + esc(tx("วิธีชำระเงิน", "Payment method")) + '</p><div class="cq-methods" id="cqMethods">' + ms.map(function (m) { return '<button type="button" data-cq-method="' + m[0] + '" aria-pressed="' + (m[0] === method) + '">' + esc(tx(m[1], m[2])) + "</button>"; }).join("") + "</div>" +
+      '<button type="button" class="pb-btn" id="cqConfirm">' + esc(tx("ยืนยันรับชำระเงิน", "Confirm Payment") + " · " + baht(b.netTotal)) + "</button>";
+  }
+  function open(id) {
+    var q = load(); cur = q.bills.filter(function (b) { return b.id === id; })[0]; if (!cur) return;
+    method = null; renderSheet(); ov.hidden = false; requestAnimationFrame(function () { ov.classList.add("show"); });
+  }
+  sec.addEventListener("click", function (e) { var b = e.target.closest("[data-cq-pay]"); if (b) open(b.getAttribute("data-cq-pay")); });
+  ov.addEventListener("click", function (e) {
+    var m = e.target.closest("[data-cq-method]");
+    if (m) { method = m.getAttribute("data-cq-method"); renderSheet(); return; }
+    if (e.target.closest("#cqConfirm") && cur) {
+      var q = load(), b = q.bills.filter(function (x) { return x.id === cur.id; })[0];
+      var now = new Date().toISOString();
+      b.status = "paid"; b.paidAt = now; b.method = method; b.paidVia = "counter";
+      set(QKEY, q);
+      var pay = get(PAYKEY, null) || {}; pay.invoices = pay.invoices || {}; pay.counterBills = pay.counterBills || {};
+      var th = method === "qr" ? "พร้อมเพย์ QR (เคาน์เตอร์)" : method === "credit" ? "บัตรเครดิต (เคาน์เตอร์)" : method === "debit" ? "บัตรเดบิต (เคาน์เตอร์)" : "เงินสดหน้าเคาน์เตอร์";
+      var en = methodName(method) + " (Counter)";
+      pay.invoices[b.id] = { method: method === "qr" ? "qr" : method, at: now, amount: b.netTotal, refs: [b.id], counter: true, labelTh: th, labelEn: en, last4: method === "credit" || method === "debit" ? "4242" : undefined };
+      pay.counterBills[b.id] = { status: "paid", amount: b.netTotal, at: now };
+      set(PAYKEY, pay);
+      close(); render();
+      toast(tx("รับชำระ " + b.id + " แล้ว ✓ (" + methodName(method) + ")", "Payment for " + b.id + " received ✓ (" + methodName(method) + ")"));
+    }
+  });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { render(); if (!ov.hidden) renderSheet(); }, 0); }); });
+  window.addEventListener("storage", function (e) { if (!e.key || [QKEY, PAYKEY, CKEY, "smilewell-lang"].indexOf(e.key) >= 0) { render(); } });
+  window.addEventListener("pageshow", render);
+  render();
+})();
+</script>
+
 </body>
 </html>
 

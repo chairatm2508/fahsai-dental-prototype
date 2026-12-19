@@ -473,6 +473,78 @@
   .nhx-pill .d { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex: 0 0 auto; }
   .nhx-pill.self { border-color: #fcd34d; background: #fffbeb; color: #92400e; } .nhx-pill.self .d { background: #f59e0b; }
   .nhx-pill .go { opacity: .7; }
+
+  /* ---------- [Pricing & Billing] shared ---------- */
+  .pb-overlay { position: absolute; inset: 0; z-index: 75; background: rgba(9,25,34,.48); display: flex; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity .22s; }
+  .pb-overlay.show { opacity: 1; }
+  .pb-overlay[hidden] { display: none !important; }
+  .pb-sheet { width: 100%; max-height: 94%; background: var(--bg); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; transform: translateY(24px); transition: transform .24s cubic-bezier(.22,1,.36,1); overflow: hidden; }
+  .pb-overlay.show .pb-sheet { transform: translateY(0); }
+  .pb-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .pb-head h2 { margin: 0; font-family: var(--font-head); font-size: 17px; font-weight: 700; flex: 1 1 auto; }
+  .pb-x { border: 0; background: var(--bg); color: var(--text); width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .pb-body { overflow-y: auto; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .pb-btn { width: 100%; border: 0; border-radius: 14px; padding: 14px; font-family: var(--font-head); font-weight: 700; font-size: 15px; color: #fff; cursor: pointer; background: linear-gradient(120deg, var(--teal), var(--blue)); display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+  .pb-btn:disabled { opacity: .55; cursor: default; }
+  .pb-btn.sent { background: #16a34a; }
+  .pb-card { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); }
+  .pb-kv { margin: 0; }
+  .pb-kv div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .pb-kv dt { color: var(--muted); } .pb-kv dd { margin: 0; font-weight: 600; text-align: right; }
+  .pb-items { list-style: none; margin: 8px 0 0; padding: 0; }
+  .pb-items li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .pb-items li b { font-weight: 600; white-space: nowrap; }
+  .pb-sum { margin-top: 8px; }
+  .pb-sum div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; }
+  .pb-sum .ded { color: #1d4ed8; }
+  .pb-sum .net { border-top: 1.5px solid var(--line); margin-top: 4px; padding-top: 8px; font-family: var(--font-head); font-weight: 700; font-size: 15px; }
+  .pb-sum .net b { color: var(--teal-dark); font-size: 18px; }
+  .pb-badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-family: var(--font-head); font-weight: 700; font-size: 11px; white-space: nowrap; }
+  .pb-badge.pending { background: #fef3c7; color: #92600a; }
+  .pb-badge.paid { background: #dcfce7; color: #15803d; }
+  .pb-badge.mode { background: #e0f2fe; color: #075985; font-size: 10.5px; }
+  .pb-badge.mode.custom { background: #ede9fe; color: #6d28d9; }
+  .pb-badge.nhso { background: #dbeafe; color: #1d4ed8; }
+
+  .pb-mode-row { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+  .pb-price-in { display: inline-flex; align-items: center; gap: 2px; border: 1.5px solid var(--teal); border-radius: 9px; padding: 2px 6px; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--teal-dark); }
+  .pb-price-in input { width: 64px; border: 0; outline: none; font: inherit; text-align: right; color: var(--text); padding: 2px 0; background: transparent; -moz-appearance: textfield; }
+  .pb-price-in input::-webkit-outer-spin-button, .pb-price-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .p-price.pb-locked::after { content: " 🔒"; font-size: 10px; }
+  .pb-foot { margin-top: 10px; background: var(--bg); border-radius: 14px; padding: 10px 12px; }
+  .pb-foot .r { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; }
+  .pb-foot .r.ded { color: #1d4ed8; }
+  .pb-foot .r.net { border-top: 1.5px solid var(--line); margin-top: 4px; padding-top: 8px; font-family: var(--font-head); font-weight: 700; }
+  .pb-foot .r.net b { color: var(--teal-dark); font-size: 19px; }
+  .pb-foot .hint { font-size: 11px; color: var(--muted); line-height: 1.4; padding-bottom: 2px; }
+  .pb-apply { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .pb-apply input { width: 17px; height: 17px; accent-color: var(--teal); }
+  .pb-send { margin-top: 10px; }
+  .pb-sentline { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-family: var(--font-head); font-weight: 700; font-size: 12.5px; color: #15803d; background: #dcfce7; border-radius: 10px; padding: 7px; }
+
+  .pb-meds { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .pb-meds-head { display: flex; flex-direction: column; gap: 1px; margin-bottom: 7px; }
+  .pb-meds-head b { font-family: var(--font-head); font-size: 13.5px; }
+  .pb-meds-head small { font-size: 11px; color: var(--muted); }
+  .pb-medbar { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .pb-medbar::-webkit-scrollbar { display: none; }
+  .pb-medchip { flex: 0 0 auto; min-width: 118px; text-align: left; border: 1.5px solid #b9e6e5; background: #f4fbfb; border-radius: 12px; padding: 7px 9px; cursor: pointer; position: relative; }
+  .pb-medchip b { display: block; font-family: var(--font-head); font-size: 12.5px; color: var(--text); white-space: nowrap; }
+  .pb-medchip small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+  .pb-medchip.picked { border-color: var(--teal); background: var(--teal-soft); }
+  .pb-medchip.allergy { border-color: #fca5a5; background: #fff5f5; }
+  .pb-medchip .qn { color: var(--teal-dark); }
+  .pb-medchip .al { display: inline-block; margin-top: 3px; font-size: 10px; font-weight: 700; color: #b91c1c; background: #fee2e2; border-radius: 999px; padding: 1px 6px; }
+  .pb-rx { margin-top: 6px; background: var(--bg); border-radius: 13px; padding: 8px 10px; }
+  .pb-rx-title { font-family: var(--font-head); font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+  .pb-rx-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .pb-rx-row .nm { flex: 1 1 auto; min-width: 0; } .pb-rx-row .nm small { display: block; font-size: 10.5px; color: var(--muted); }
+  .pb-rx-row .qb { display: inline-flex; align-items: center; gap: 5px; }
+  .pb-rx-row .qb button { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid var(--teal); background: #fff; color: var(--teal-dark); font-weight: 700; cursor: pointer; }
+  .pb-rx-row .qb b { min-width: 16px; text-align: center; }
+  .pb-rx-row .lt { min-width: 52px; text-align: right; }
+  .pb-rx-row .rm { border: 0; background: transparent; color: #b91c1c; cursor: pointer; font-size: 13px; padding: 4px; }
+  .pb-rx-total { display: flex; justify-content: space-between; padding-top: 6px; font-family: var(--font-head); font-weight: 700; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -2147,5 +2219,353 @@
   upd();
 })();
 </script>
+
+<script>
+/* [Pricing & Billing] Dual pricing modes (smilewell-pricing-config) + NHSO deduction + "Send Total to Counter"
+   (smilewell-counter-queue, merged into smilewell-payment.invoices for the patient bill). */
+(function () {
+  "use strict";
+  var PKEY = "smilewell-pricing-config", QKEY = "smilewell-counter-queue", NKEY = "smilewell-nhso", PAYKEY = "smilewell-payment", WKEY = "smilewell-treatment-workspace";
+  var list = document.getElementById("planList");
+  var section = list && list.closest("section");
+  if (!list || !section) return;
+  var screen = document.querySelector(".screen");
+  var DEF_TABLE = { scaling: 1200, filling: 1500, extraction: 1800, surgical: 4500, rootcanal: 8500, core: 3500, crown: 13500, whitening: 6900, fluoride: 600, xray: 500 };
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function baht(n) { return "฿" + Math.round(Number(n) || 0).toLocaleString("en-US"); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function cfg() { var c = get(PKEY, null) || {}; return { mode: c.mode === "custom" ? "custom" : "fixed", priceTable: Object.assign({}, DEF_TABLE, c.priceTable || {}) }; }
+  var tt = null;
+  function toast(msg) { var el = document.getElementById("toast"); if (!el) return; el.textContent = msg; el.classList.remove("error"); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2800); }
+
+  var PATIENTS = [
+    { hn: "HN-2569-0001", th: "สมชาย มหาธาดา", en: "Somchai Mahatada" },
+    { hn: "HN-2569-0004", th: "ด.ช. ภูมิ ใจดี", en: "Poom Jaidee" }
+  ];
+  function curHn() { var t = (document.getElementById("patHn") || {}).textContent || ""; var m = /HN-\d+-\d+/.exec(t); return m ? m[0] : "HN-2569-0001"; }
+  function curName() { return ((document.getElementById("patName") || {}).textContent || "").replace(/^คุณ/, "").trim(); }
+  function patientNames() {
+    var hn = curHn(), p = PATIENTS.filter(function (x) { return x.hn === hn; })[0];
+    if (p) return p;
+    var n = curName(); return { hn: hn, th: n, en: n };
+  }
+
+  /* plan items from stored workspace state (seed mirrors the workspace seed) */
+  function seedPlan(hn) {
+    if (hn === "HN-2569-0001") return [
+      { id: "p1", proc: "rootcanal", tooth: 36, status: "intreat", price: 8500 },
+      { id: "p2", proc: "core", tooth: 36, status: "planned", price: 3000 },
+      { id: "p3", proc: "crown", tooth: 36, status: "planned", price: 14000 }];
+    if (hn === "HN-2569-0004") return [{ id: "p1", proc: "ssc", tooth: 55, status: "planned", price: 3500 }];
+    return [];
+  }
+  function plan() {
+    var all = get(WKEY, null), hn = curHn();
+    if (all && all[hn] && Array.isArray(all[hn].plan)) return all[hn].plan;
+    return seedPlan(hn);
+  }
+  function central(p, c) { return c.priceTable[p.proc] != null ? Number(c.priceTable[p.proc]) : Number(p.price) || 0; }
+  function priceOf(p, c) {
+    if (c.mode === "fixed") return central(p, c);
+    var o = customMap()[curHn() + "|" + p.id];
+    return o != null ? Number(o) : central(p, c);
+  }
+  function customMap() { return get("smilewell-pricing-custom", {}) || {}; }
+  function setCustom(id, v) {
+    var m = customMap(); m[curHn() + "|" + id] = v; set("smilewell-pricing-custom", m); return;
+  }
+  function unusedSetCustom(id, v) {
+    var all = get(WKEY, null) || {}, hn = curHn();
+    if (!all[hn]) all[hn] = { visit: "intreat", dentition: "adult", teeth: { adult: {}, child: {} }, plan: seedPlan(hn), history: [], images: [], notes: [], seq: 1 };
+    if (!Array.isArray(all[hn].plan)) all[hn].plan = seedPlan(hn);
+    all[hn].plan.forEach(function (p) { if (p.id === id) p.pbPrice = v; });
+    set(WKEY, all);
+  }
+  function rowName(li) { var n = li.querySelector(".p-name"); return n ? n.textContent.trim() : ""; }
+  function procLabel(p) {
+    var li = list.querySelector('li[data-id="' + p.id + '"]');
+    return li ? rowName(li) : (p.proc || p.custom || "");
+  }
+
+
+  /* ---------- [Medication] 1-tap prescribe menu bar (smilewell-inventory) ---------- */
+  var IKEY = "smilewell-inventory", RXKEY = "smilewell-rx", AKEY = "smilewell-allergies";
+  var PARA = { id: "IT-011", th: "Paracetamol 500mg", en: "Paracetamol 500mg", cat: "medicine", unit: "pack", qty: 150, min: 30, cost: 25, lot: "PAR-2606B", exp: "2028-02-28", sup: "องค์การเภสัชกรรม / GPO" };
+  function invSeedItems() {
+    return [
+      { id: "IT-001", th: "Amoxicillin 500mg", en: "Amoxicillin 500mg", cat: "medicine", unit: "pack", qty: 120, min: 30, cost: 45, lot: "AMX-2604A", exp: "2027-08-15", sup: "องค์การเภสัชกรรม / GPO" },
+      { id: "IT-002", th: "Ibuprofen 400mg", en: "Ibuprofen 400mg", cat: "medicine", unit: "pack", qty: 85, min: 25, cost: 38, lot: "IBU-2603C", exp: "2027-05-20", sup: "องค์การเภสัชกรรม / GPO" },
+      { id: "IT-003", th: "Articaine 4% + Epinephrine (ยาชาเฉพาะที่)", en: "Articaine 4% + Epinephrine (local anesthetic)", cat: "medicine", unit: "cartridge", qty: 14, min: 20, cost: 65, lot: "ART-2511B", exp: "2027-03-10", sup: "Septodont" },
+      { id: "IT-004", th: "Chlorhexidine 0.12% Mouthwash", en: "Chlorhexidine 0.12% Mouthwash", cat: "medicine", unit: "bottle", qty: 28, min: 15, cost: 120, lot: "CHX-2602D", exp: "2027-06-30", sup: "Denticon" },
+      { id: "IT-005", th: "3M Filtek Composite Resin A2 (วัสดุอุดฟัน)", en: "3M Filtek Composite Resin A2 (filling material)", cat: "material", unit: "syringe", qty: 3, min: 6, cost: 1450, lot: "FTK-2601A", exp: "2027-09-01", sup: "3M Thailand" },
+      { id: "IT-006", th: "Etching Gel 37% Phosphoric Acid", en: "Etching Gel 37% Phosphoric Acid", cat: "material", unit: "syringe", qty: 9, min: 5, cost: 290, lot: "ETC-2507E", exp: "2027-01-08", sup: "Denticon" },
+      { id: "IT-007", th: "Alginate Impression Powder (ผงพิมพ์ปาก)", en: "Alginate Impression Powder", cat: "material", unit: "bag", qty: 11, min: 6, cost: 340, lot: "ALG-2605F", exp: "2027-04-12", sup: "Zhermack" },
+      { id: "IT-008", th: "Nitrile Exam Gloves Size M (ถุงมือตรวจโรค)", en: "Nitrile Exam Gloves Size M", cat: "consumable", unit: "box", qty: 4, min: 10, cost: 185, lot: "GLV-2606M", exp: "2028-01-01", sup: "Sri Trang Gloves" },
+      { id: "IT-009", th: "Autoclave Sterilization Pouch (ซองนึ่งฆ่าเชื้อ)", en: "Autoclave Sterilization Pouch", cat: "consumable", unit: "box", qty: 18, min: 8, cost: 260, lot: "STP-2608G", exp: "2028-06-01", sup: "Denticon" },
+      { id: "IT-010", th: "High-Speed Handpiece Cartridge (หัวกรอความเร็วสูง)", en: "High-Speed Handpiece Cartridge", cat: "equipment", unit: "pcs", qty: 4, min: 2, cost: 3200, lot: "HSP-2602H", exp: "", sup: "NSK Dental" }
+    ];
+  }
+  function inv() {
+    var d = get(IKEY, null);
+    if (!d || !Array.isArray(d.items)) {
+      d = { items: invSeedItems(), seq: 11, log: [
+        { at: "2026-12-18T16:20:00", type: "out", id: "IT-005", qty: 2, staff: 0, reason: "treat" },
+        { at: "2026-12-18T10:05:00", type: "out", id: "IT-003", qty: 6, staff: 0, reason: "room" },
+        { at: "2026-12-17T14:40:00", type: "in", id: "IT-001", qty: 50, staff: 1, reason: "po" },
+        { at: "2026-12-16T09:15:00", type: "out", id: "IT-008", qty: 3, staff: 0, reason: "room" },
+        { at: "2026-12-15T11:30:00", type: "in", id: "IT-009", qty: 10, staff: 1, reason: "po" } ] };
+    }
+    d.log = d.log || [];
+    if (!d.items.some(function (i) { return i.id === PARA.id || /paracetamol/i.test((i.en || "") + (i.th || "")); })) { d.items.push(Object.assign({}, PARA)); set(IKEY, d); }
+    return d;
+  }
+  function medicines() { return inv().items.filter(function (i) { return i.cat === "medicine" || i.category === "medicine"; }); }
+  function rxAll() { return get(RXKEY, {}) || {}; }
+  function rxList() { var a = rxAll(); return Array.isArray(a[curHn()]) ? a[curHn()] : []; }
+  function rxSave(l) { var a = rxAll(); a[curHn()] = l; set(RXKEY, a); }
+  function moveStock(id, delta) {
+    var d = inv(), it = d.items.filter(function (i) { return i.id === id; })[0]; if (!it) return false;
+    if (delta < 0 && it.qty < -delta) return false;
+    it.qty += delta;
+    var p = patientNames();
+    d.log.push({ at: new Date().toISOString(), type: delta < 0 ? "out" : "in", id: id, qty: Math.abs(delta), staff: 0, reason: delta < 0 ? "rx" : "rxreturn", balance: it.qty,
+      noteTh: (delta < 0 ? "สั่งยาจากห้องตรวจ" : "คืนยาเข้าสต็อก (ยกเลิกสั่งยา)") + " · " + p.th, noteEn: (delta < 0 ? "Prescribed in Treatment Workspace" : "Returned to stock (prescription removed)") + " · " + p.en });
+    set(IKEY, d); return true;
+  }
+  function allergies() {
+    var m = get(AKEY, null), hn = curHn();
+    if (m && m[hn] && Array.isArray(m[hn].items)) return m[hn].nkda ? [] : m[hn].items;
+    if (hn === "HN-2569-0001") return [{ id: "penicillin", th: "เพนิซิลลิน", en: "Penicillin" }, { id: "ibuprofen", th: "ไอบูโพรเฟน (NSAIDs)", en: "Ibuprofen (NSAIDs)" }];
+    return [];
+  }
+  function allergyFor(drug) {
+    var n = ((drug.en || "") + " " + (drug.th || "")).toLowerCase();
+    var hit = null;
+    allergies().forEach(function (a) {
+      var k = ((a.id || "") + " " + (a.en || "") + " " + (a.th || "")).toLowerCase();
+      if (/penicillin|amoxicillin|เพนิซิลลิน|อะม็อก/.test(k) && /amoxicillin|penicillin|ampicillin|อะม็อก|เพนิซิลลิน/.test(n)) hit = hit || a;
+      else if (/ibuprofen|nsaid|ไอบูโพรเฟน/.test(k) && /ibuprofen|nsaid|diclofenac|ไอบูโพรเฟน/.test(n)) hit = hit || a;
+      else if (/lidocaine|ลิโดเคน/.test(k) && /lidocaine|ลิโดเคน/.test(n)) hit = hit || a;
+      else { var w = String(a.en || "").toLowerCase().split(" ")[0]; if (w.length > 3 && n.indexOf(w) >= 0) hit = hit || a; }
+    });
+    return hit;
+  }
+  var medBox = document.createElement("div"); medBox.id = "pbMeds"; medBox.className = "pb-meds";
+  function shortName(d) { return String(lang() === "en" ? d.en : d.th).replace(/ \(.*\)$/, ""); }
+  function renderMeds() {
+    var meds = medicines(), rx = rxList();
+    var html = '<div class="pb-meds-head"><b>💊 ' + esc(tx("สั่งยา / Prescribe Medication", "Prescribe Medication")) + '</b><small>' + esc(tx("แตะเพื่อสั่ง · ตัดสต็อกและคิดเงินทันที", "Tap to prescribe · stock & bill update instantly")) + "</small></div>" +
+      '<div class="pb-medbar" id="pbMedBar" role="list">' + meds.map(function (d) {
+        var al = allergyFor(d), q = rx.filter(function (m) { return m.id === d.id; })[0];
+        return '<button type="button" class="pb-medchip' + (al ? " allergy" : "") + (q ? " picked" : "") + '" data-med="' + esc(d.id) + '" role="listitem"' + (d.qty <= 0 ? " disabled" : "") + '><b>' + esc(shortName(d)) + (q ? ' <span class="qn">×' + q.qty + "</span>" : "") + '</b><small>' + baht(d.cost) + " · " + esc(tx("คงเหลือ ", "Left ") + d.qty) + "</small>" + (al ? '<span class="al">⚠ ' + esc(tx("แพ้ยา", "Allergy")) + "</span>" : "") + "</button>";
+      }).join("") + "</div>";
+    if (rx.length) {
+      html += '<div class="pb-rx" id="pbRxList"><div class="pb-rx-title">' + esc(tx("รายการยาที่สั่ง / Selected Medications", "Selected Medications")) + "</div>" + rx.map(function (m) {
+        return '<div class="pb-rx-row" data-rx="' + esc(m.id) + '"><span class="nm">' + esc(lang() === "en" ? m.en : m.th) + "<small>" + baht(m.price) + esc(tx(" / หน่วย", " / unit")) + '</small></span><span class="qb"><button type="button" data-rx-minus="' + esc(m.id) + '" aria-label="−">−</button><b>' + m.qty + '</b><button type="button" data-rx-plus="' + esc(m.id) + '" aria-label="+">+</button></span><b class="lt">' + baht(m.qty * m.price) + '</b><button type="button" class="rm" data-rx-rm="' + esc(m.id) + '" aria-label="' + esc(tx("ลบ", "Remove")) + '">✕</button></div>';
+      }).join("") + '<div class="pb-rx-total"><span>' + esc(tx("รวมค่ายา", "Medication total")) + "</span><b>" + baht(rx.reduce(function (s, m) { return s + m.qty * m.price; }, 0)) + "</b></div></div>";
+    }
+    if (medBox.innerHTML !== html) medBox.innerHTML = html;
+  }
+  function prescribe(id) {
+    var d = medicines().filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    var al = allergyFor(d);
+    if (al) {
+      var ok = window.confirm(tx("⚠ คำเตือนแพ้ยา: ผู้ป่วยมีประวัติแพ้ " + (al.th || al.en) + "\nต้องการสั่ง " + d.th + " ต่อหรือไม่?", "⚠ Allergy warning: patient is allergic to " + (al.en || al.th) + "\nPrescribe " + d.en + " anyway?"));
+      if (!ok) { toast(tx("ยกเลิกการสั่งยาที่ผู้ป่วยแพ้แล้ว", "Allergic medication not prescribed")); return; }
+    }
+    if (!moveStock(id, -1)) { toast(tx("ยา " + d.th + " หมดสต็อก", d.en + " is out of stock")); return; }
+    var l = rxList(), m = l.filter(function (x) { return x.id === id; })[0];
+    if (m) m.qty += 1; else l.push({ id: id, th: d.th, en: d.en, price: Number(d.cost) || 0, qty: 1 });
+    rxSave(l); refresh();
+    m = rxList().filter(function (x) { return x.id === id; })[0];
+    toast(tx("สั่ง " + shortName(d) + " ×" + m.qty + " · +" + baht(d.cost) + " เข้าบิล · ตัดสต็อกแล้ว", "Prescribed " + shortName(d) + " ×" + m.qty + " · +" + baht(d.cost) + " to bill · stock deducted"));
+  }
+  function reduce(id, all) {
+    var l = rxList(), m = l.filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var n = all ? m.qty : 1;
+    moveStock(id, n);
+    m.qty -= n; if (m.qty <= 0) l = l.filter(function (x) { return x.id !== id; });
+    rxSave(l); refresh();
+    toast(tx("คืนยาเข้าสต็อก " + n + " หน่วย และปรับบิลแล้ว", "Restored " + n + " to stock and updated bill"));
+  }
+  medBox.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-med")) return prescribe(b.getAttribute("data-med"));
+    if (b.hasAttribute("data-rx-plus")) return prescribe(b.getAttribute("data-rx-plus"));
+    if (b.hasAttribute("data-rx-minus")) return reduce(b.getAttribute("data-rx-minus"));
+    if (b.hasAttribute("data-rx-rm")) return reduce(b.getAttribute("data-rx-rm"), true);
+  });
+
+  /* ---------- NHSO / insurance ---------- */
+  var SCH = {
+    ucs: { th: "บัตรทอง 30 บาท", en: "UCS 30-Baht", covered: ["scaling", "filling", "extraction", "sealant", "fluoride", "checkup", "tempfill"], cap: 1500 },
+    sss: { th: "ประกันสังคม", en: "Social Security", covered: null, cap: 900 },
+    csmbs: { th: "ข้าราชการ (เบิกจ่ายตรง)", en: "CSMBS (direct claim)", covered: ["scaling", "filling", "extraction", "surgical", "rootcanal", "core", "crown", "fluoride", "sealant", "checkup"], cap: Infinity },
+    self: { th: "ชำระเอง (โควต้าครบ)", en: "Self-pay (quota used)", covered: [], cap: 0 }
+  };
+  function eligibility() {
+    var s = get(NKEY, null), hn = curHn(), a = s && s.active;
+    if (a && (!a.hn || a.hn === hn || (hn === "HN-2569-0001" && /สมชาย|Somchai/.test((a.nameTh || "") + (a.nameEn || ""))))) return { scheme: SCH[a.scheme] ? a.scheme : "ucs", authen: a.authen || null };
+    if (hn === "HN-2569-0001") {
+      // default: Somchai = UCS; if the latest check today for him has an authen code, use it
+      var auth = null;
+      if (s && Array.isArray(s.log)) s.log.forEach(function (e) { if (e.id === "1100701234568" && e.authen) auth = e.authen; });
+      return { scheme: "ucs", authen: auth };
+    }
+    return { scheme: "self", authen: null };
+  }
+  var applyBenefit = true;
+  function compute() {
+    var c = cfg(), items = plan().map(function (p) { return { id: p.id, proc: p.proc, name: procLabel(p), price: priceOf(p, c) }; });
+    rxList().forEach(function (m) { items.push({ id: "rx-" + m.id, proc: "med", name: tx("ยา: ", "Rx: ") + (lang() === "en" ? m.en : m.th) + " × " + m.qty, price: m.qty * m.price, med: true }); });
+    var sub = items.reduce(function (s, i) { return s + i.price; }, 0);
+    var el = eligibility(), sc = SCH[el.scheme];
+    var base = sc.covered ? items.filter(function (i) { return sc.covered.indexOf(i.proc) >= 0; }).reduce(function (s, i) { return s + i.price; }, 0) : items.filter(function (i) { return i.proc !== "med"; }).reduce(function (s, i) { return s + i.price; }, 0);
+    if (el.scheme === "ucs") base = items.filter(function (i) { return sc.covered.indexOf(i.proc) >= 0; }).reduce(function (s, i) { return s + Math.min(i.price, 1500); }, 0);
+    var maxDed = Math.min(base, sc.cap, sub);
+    var ded = applyBenefit ? maxDed : 0;
+    return { mode: c.mode, items: items, subtotal: sub, deduction: ded, maxDed: maxDed, scheme: el.scheme, authen: el.authen, net: Math.max(0, sub - ded) };
+  }
+
+  /* ---------- decorate plan rows ---------- */
+  var busy = false;
+  function decorateRows() {
+    var c = cfg();
+    var byId = {}; plan().forEach(function (p) { byId[p.id] = p; });
+    list.querySelectorAll("li[data-id]").forEach(function (li) {
+      var p = byId[li.getAttribute("data-id")]; if (!p) return;
+      var right = li.querySelector(".p-right"); if (!right) return;
+      var price = priceOf(p, c);
+      var inp = right.querySelector(".pb-price-in");
+      var span = right.querySelector(".p-price");
+      if (c.mode === "custom") {
+        if (span) span.remove();
+        if (!inp) { right.insertAdjacentHTML("beforeend", '<label class="pb-price-in"><span>฿</span><input type="number" min="0" step="50" inputmode="numeric" data-pb-price="' + esc(p.id) + '" aria-label="' + esc(tx("ราคาหัตถการ", "Procedure price")) + '"></label>'); inp = right.querySelector(".pb-price-in"); }
+        var i = inp.querySelector("input");
+        if (document.activeElement !== i && Number(i.value) !== price) i.value = price;
+        if (i.value === "") i.value = price;
+      } else {
+        if (inp) inp.remove();
+        if (!span) { right.insertAdjacentHTML("beforeend", '<span class="p-price"></span>'); span = right.querySelector(".p-price"); }
+        span.classList.add("pb-locked");
+        span.title = tx("ราคากลางคลินิก (แก้ไขไม่ได้)", "Fixed clinic price (locked)");
+        if (span.textContent !== baht(price)) span.textContent = baht(price);
+      }
+    });
+  }
+  function modeBadge() {
+    var c = cfg();
+    var row = section.querySelector(".pb-mode-row");
+    if (!row) { row = document.createElement("div"); row.className = "pb-mode-row"; var head = section.querySelector(".plan-head"); head.parentNode.insertBefore(row, head.nextSibling); }
+    var html = '<span class="pb-badge mode' + (c.mode === "custom" ? " custom" : "") + '" id="pbModeBadge" data-mode="' + c.mode + '">' + esc(c.mode === "custom" ? tx("โหมด: หมอกำหนดราคาเอง", "Mode: Doctor Custom Price") : tx("โหมด: ราคากลางคลินิก", "Mode: Fixed Clinic Price")) + "</span>";
+    if (row.innerHTML !== html) row.innerHTML = html;
+  }
+  var foot = document.createElement("div"); foot.id = "pbBilling";
+  var planFoot = section.querySelector(".plan-foot");
+  planFoot.parentNode.insertBefore(foot, planFoot.nextSibling);
+  foot.parentNode.insertBefore(medBox, foot);
+
+  function queue() { var q = get(QKEY, null); return q && Array.isArray(q.bills) ? q : null; }
+  function lastSentFor(hn) { var q = queue(); if (!q) return null; var f = q.bills.filter(function (b) { return b.hn === hn && b.fromDoctor; }); return f.length ? f[f.length - 1] : null; }
+
+  function renderFoot() {
+    var r = compute(), sc = SCH[r.scheme];
+    var sent = lastSentFor(curHn());
+    var dedLabel = tx("หักสิทธิ์ สปสช. / ประกันสังคม", "NHSO / Insurance Deduction");
+    foot.innerHTML = '<div class="pb-foot" id="pbSummary">' +
+      '<div class="r"><span>' + esc(tx("ยอดรวมหัตถการ", "Subtotal")) + '</span><b id="pbSubtotal">' + baht(r.subtotal) + "</b></div>" +
+      '<div class="r ded"><label class="pb-apply"><input type="checkbox" id="pbApply"' + (applyBenefit && r.maxDed > 0 ? " checked" : "") + (r.maxDed > 0 ? "" : " disabled") + "><span>" + esc(dedLabel) + ' <small>· ' + esc(lang() === "en" ? sc.en : sc.th) + (r.authen ? " · " + esc(r.authen) : "") + "</small></span></label><b id=\"pbDeduction\">−" + baht(r.deduction) + "</b></div>" +
+      (r.scheme === "ucs" ? '<div class="hint">' + esc(tx("บัตรทองครอบคลุมขูดหินปูน อุดฟัน ถอนฟัน (ไม่เกิน ฿1,500 ต่อรายการ)", "UCS covers scaling, filling, extraction (up to ฿1,500 per item)")) + "</div>" : "") +
+      '<div class="r net"><span>' + esc(tx("ยอดสุทธิที่ต้องชำระ", "Net Payable")) + '</span><b id="pbNet">' + baht(r.net) + "</b></div></div>" +
+      '<button type="button" class="pb-btn pb-send" id="pbSendBtn">' + esc(tx("ส่งยอดไปเคาน์เตอร์", "Send Total to Counter")) + " →</button>" +
+      (sent ? '<div class="pb-sentline" id="pbSentBadge">' + esc(tx("ส่งยอดไปเคาน์เตอร์แล้ว ✓", "Sent to Counter ✓") + " · " + sent.id + " · " + baht(sent.netTotal)) + "</div>" : "");
+  }
+  function syncPlanTotal() {
+    var c = cfg(), t = plan().reduce(function (s, p) { return s + priceOf(p, c); }, 0);
+    var el = document.getElementById("planTotal"); if (el && el.textContent !== baht(t)) el.textContent = baht(t);
+  }
+  function refresh() {
+    if (busy) return; busy = true;
+    try { modeBadge(); decorateRows(); renderMeds(); renderFoot(); syncPlanTotal(); } finally { busy = false; }
+  }
+  new MutationObserver(function () { refresh(); }).observe(list, { childList: true });
+  new MutationObserver(function () { refresh(); }).observe(document.getElementById("patHn"), { childList: true, characterData: true, subtree: true });
+  list.addEventListener("input", function (e) {
+    var i = e.target.closest("[data-pb-price]"); if (!i) return;
+    var v = Math.max(0, Number(i.value) || 0);
+    setCustom(i.getAttribute("data-pb-price"), v);
+    renderFoot();
+  });
+  foot.addEventListener("change", function (e) { if (e.target.id === "pbApply") { applyBenefit = e.target.checked; renderFoot(); } });
+
+  /* ---------- review sheet ---------- */
+  var ov = document.createElement("div");
+  ov.className = "pb-overlay"; ov.id = "pbOverlay"; ov.hidden = true;
+  ov.innerHTML = '<div class="pb-sheet" role="dialog" aria-modal="true" aria-labelledby="pbTitle"><div class="pb-head"><button type="button" class="back-btn fs-back-btn" id="pbBack" aria-label="ย้อนกลับ" title="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><h2 id="pbTitle"></h2><button type="button" class="pb-x" id="pbClose" aria-label="ปิด">✕</button></div><div class="pb-body" id="pbBody"></div></div>';
+  screen.appendChild(ov);
+  function closeSheet() { ov.classList.remove("show"); setTimeout(function () { ov.hidden = true; }, 200); }
+  ov.querySelector("#pbBack").addEventListener("click", closeSheet);
+  ov.querySelector("#pbClose").addEventListener("click", closeSheet);
+  ov.addEventListener("click", function (e) { if (e.target === ov) closeSheet(); });
+  var review = null;
+  function openReview() {
+    review = compute();
+    var r = review, p = patientNames(), sc = SCH[r.scheme];
+    ov.querySelector("#pbTitle").textContent = tx("ตรวจสอบยอดก่อนส่งเคาน์เตอร์", "Review Total Before Sending");
+    ov.querySelector("#pbBody").innerHTML = '<div class="pb-card"><dl class="pb-kv">' +
+      "<div><dt>" + esc(tx("ผู้ป่วย", "Patient")) + "</dt><dd>" + esc(lang() === "en" ? p.en : p.th) + "</dd></div>" +
+      "<div><dt>HN</dt><dd>" + esc(p.hn) + "</dd></div>" +
+      "<div><dt>" + esc(tx("ทันตแพทย์ผู้รักษา", "Treating Dentist")) + "</dt><dd>" + esc(tx("ทพ. ธนกร วงศ์อนันต์", "Dr. Thanakorn Wong-anan")) + "</dd></div>" +
+      "<div><dt>" + esc(tx("โหมดราคา", "Pricing Mode")) + "</dt><dd>" + esc(r.mode === "custom" ? tx("หมอกำหนดราคาเอง", "Doctor Custom Price") : tx("ราคากลางคลินิก", "Fixed Clinic Price")) + "</dd></div>" +
+      "<div><dt>" + esc(tx("สิทธิการรักษา", "Benefit")) + "</dt><dd>" + esc((lang() === "en" ? sc.en : sc.th) + (r.authen ? " · " + r.authen : "")) + "</dd></div></dl>" +
+      '<ul class="pb-items">' + (r.items.length ? r.items.map(function (i) { return "<li><span>" + esc(i.name) + "</span><b>" + baht(i.price) + "</b></li>"; }).join("") : "<li><span>" + esc(tx("ไม่มีหัตถการ", "No procedures")) + "</span></li>") + "</ul>" +
+      '<div class="pb-sum"><div><span>' + esc(tx("ยอดรวมหัตถการ", "Subtotal")) + "</span><b>" + baht(r.subtotal) + "</b></div>" +
+      '<div class="ded"><span>' + esc(tx("หักสิทธิ์ สปสช. / ประกันสังคม", "NHSO / Insurance Deduction")) + (r.authen ? " · Authen " + esc(r.authen) : "") + "</span><b>−" + baht(r.deduction) + "</b></div>" +
+      '<div class="net"><span>' + esc(tx("ยอดสุทธิ / Net Payable", "Net Payable")) + '</span><b id="pbReviewNet">' + baht(r.net) + "</b></div></div></div>" +
+      '<button type="button" class="pb-btn" id="pbConfirm"' + (r.items.length ? "" : " disabled") + ">" + esc(tx("ยืนยันส่งยอด", "Confirm & Send")) + " ✓</button>";
+    ov.hidden = false; requestAnimationFrame(function () { ov.classList.add("show"); });
+  }
+  foot.addEventListener("click", function (e) { if (e.target.closest("#pbSendBtn")) openReview(); });
+
+  function nextId(q) {
+    var max = 15;
+    ["INV-2026-0015"].forEach(function () {});
+    q.bills.forEach(function (b) { var m = /INV-2026-(\d+)/.exec(b.id); if (m) max = Math.max(max, Number(m[1])); });
+    var pay = get(PAYKEY, null); if (pay && pay.invoices) Object.keys(pay.invoices).forEach(function (k) { var m = /INV-2026-(\d+)/.exec(k); if (m) max = Math.max(max, Number(m[1])); });
+    q.seq = Math.max(q.seq || 0, max) + 1;
+    return "INV-2026-" + ("0000" + q.seq).slice(-4);
+  }
+  ov.addEventListener("click", function (e) {
+    if (!e.target.closest("#pbConfirm") || !review) return;
+    var r = review, p = patientNames();
+    var q = queue() || { seq: 15, bills: [] };
+    var id = nextId(q), now = new Date(), l = lang();
+    var bill = { id: id, at: now.toISOString(), hn: p.hn, patientName: p.th, patientNameEn: p.en, dentist: "ทพ. ธนกร วงศ์อนันต์", dentistEn: "Dr. Thanakorn Wong-anan",
+      pricingMode: r.mode, items: r.items.map(function (i) { return { name: i.name, proc: i.proc, price: i.price, med: !!i.med }; }),
+      subtotal: r.subtotal, nhsoDeduction: r.deduction, nhsoScheme: r.deduction > 0 ? r.scheme : (r.scheme === "self" ? "self" : r.scheme), authen: r.authen, netTotal: r.net, status: "pending", fromDoctor: true };
+    q.bills.push(bill); set(QKEY, q);
+    rxSave([]);
+    // merge into smilewell-payment so the patient bill shows it
+    var pay = get(PAYKEY, null) || {};
+    pay.invoices = pay.invoices || {};
+    pay.counterBills = pay.counterBills || {};
+    pay.counterBills[id] = { status: "pending", amount: r.net, at: bill.at };
+    if (pay.paid) pay.paid = false;
+    set(PAYKEY, pay);
+    closeSheet(); refresh();
+    toast(tx("ส่งยอด " + id + " ไปเคาน์เตอร์แล้ว ✓ ยอดสุทธิ " + baht(r.net), "Bill " + id + " sent to counter ✓ Net " + baht(r.net)));
+  });
+
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(refresh, 0); }); });
+  window.addEventListener("storage", function (e) { if (!e.key || [PKEY, QKEY, NKEY, WKEY, IKEY, RXKEY, AKEY, "smilewell-pricing-custom", "smilewell-lang"].indexOf(e.key) >= 0) refresh(); });
+  window.addEventListener("pageshow", refresh);
+  refresh();
+})();
+</script>
+
 </body>
 </html>

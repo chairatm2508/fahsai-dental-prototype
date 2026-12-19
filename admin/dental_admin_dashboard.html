@@ -490,6 +490,25 @@
   .invx-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; text-decoration: none; font-family: var(--font-head); font-weight: 600; font-size: 14px; }
   .invx-chip { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid #0ea5a4; background: #e6f7f7; color: #0f766e; border-radius: 999px; padding: 6px 10px; font-family: var(--font-head); font-weight: 600; font-size: 12px; text-decoration: none; white-space: nowrap; }
   .ws-title .ws-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+  /* ---------- [Pricing] admin pricing mode + central price table ---------- */
+  .prc-modes { display: grid; gap: 8px; }
+  .prc-mode { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; border: 1.5px solid var(--line); background: #fff; border-radius: 14px; padding: 11px 12px; cursor: pointer; }
+  .prc-mode[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); box-shadow: 0 0 0 2px rgba(14,165,164,.15); }
+  .prc-mode .rd { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #94a3b8; margin-top: 2px; position: relative; }
+  .prc-mode[aria-pressed="true"] .rd { border-color: var(--teal); }
+  .prc-mode[aria-pressed="true"] .rd::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--teal); }
+  .prc-mode b { display: block; font-family: var(--font-head); font-size: 13.5px; color: var(--text); }
+  .prc-mode small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+  .prc-tbl-toggle { width: 100%; margin-top: 10px; border: 1.5px solid var(--teal); background: #fff; color: var(--teal-dark); border-radius: 12px; padding: 9px; font-family: var(--font-head); font-weight: 600; font-size: 13px; cursor: pointer; }
+  .prc-tbl { margin-top: 8px; }
+  .prc-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .prc-row span { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+  .prc-row span small { display: block; font-size: 10.5px; color: var(--muted); }
+  .prc-in { display: inline-flex; align-items: center; gap: 3px; border: 1.5px solid var(--line); border-radius: 10px; padding: 4px 8px; background: #fff; font-weight: 600; color: var(--teal-dark); }
+  .prc-in input { width: 72px; border: 0; outline: none; font: inherit; text-align: right; color: var(--text); background: transparent; }
+  .prc-save { width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .prc-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
 </style>
 <body>
 <div class="stage">
@@ -678,6 +697,20 @@
             <a class="invx-open" id="adminNhsoLink" href="dental_nhso_check.html" data-th="เปิดระบบเช็กสิทธิ์ สปสช. →" data-en="Open NHSO Eligibility Check →">เปิดระบบเช็กสิทธิ์ สปสช. →</a>
           </div>
         </section>
+
+        <!-- [Pricing] Procedure pricing mode + central price table -->
+        <section class="block" aria-labelledby="prcTitle" id="prcSection">
+          <div class="section-head">
+            <h2 id="prcTitle" data-th="ตั้งค่าโหมดราคาหัตถการ" data-en="Procedure Pricing Mode">ตั้งค่าโหมดราคาหัตถการ</h2>
+            <span class="count invx-badge ok" id="prcBadge">โหมด 1 · ราคากลาง</span>
+          </div>
+          <div class="invx-admin">
+            <div class="prc-modes"></div>
+            <button type="button" class="prc-tbl-toggle" id="prcTblToggle" aria-expanded="false" aria-controls="prcTbl">แก้ไขตารางราคากลาง ▼</button>
+            <div class="prc-tbl" id="prcTbl" hidden></div>
+          </div>
+        </section>
+
 
         <!-- Low stock -->
         <section class="block" aria-labelledby="stockTitle">
@@ -2247,5 +2280,68 @@
   upd();
 })();
 </script>
+
+<script>
+/* [Pricing] Admin: procedure pricing mode + central price table (smilewell-pricing-config) */
+(function () {
+  "use strict";
+  var KEY = "smilewell-pricing-config";
+  var host = document.getElementById("prcSection"); if (!host) return;
+  var PROCS = [
+    { id: "scaling", th: "ขูดหินปูน", en: "Scaling", p: 1200 },
+    { id: "filling", th: "อุดฟันสีเหมือนฟัน", en: "Composite Filling", p: 1500 },
+    { id: "extraction", th: "ถอนฟัน", en: "Extraction", p: 1800 },
+    { id: "surgical", th: "ผ่าฟันคุด", en: "Wisdom Tooth Surgery", p: 4500 },
+    { id: "rootcanal", th: "รักษารากฟัน", en: "Root Canal", p: 8500 },
+    { id: "core", th: "เดือยฟัน / เสริมแกนฟัน", en: "Core Build-up", p: 3500 },
+    { id: "crown", th: "ครอบฟัน", en: "Crown", p: 13500 },
+    { id: "whitening", th: "ฟอกสีฟัน", en: "Teeth Whitening", p: 6900 },
+    { id: "fluoride", th: "เคลือบฟลูออไรด์", en: "Fluoride", p: 600 },
+    { id: "xray", th: "X-Ray ฟัน", en: "Dental X-Ray", p: 500 }
+  ];
+  var DEF = {}; PROCS.forEach(function (p) { DEF[p.id] = p.p; });
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function load() { var c = null; try { c = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} c = c || {}; return { mode: c.mode === "custom" ? "custom" : "fixed", priceTable: Object.assign({}, DEF, c.priceTable || {}) }; }
+  function save(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
+  var tt = null;
+  function toast(m) { var el = document.getElementById("toast"); if (!el) return; el.textContent = m; el.classList.remove("error"); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600); }
+  var open = false, draft = null;
+  function render() {
+    var c = load(); if (!draft) draft = Object.assign({}, c.priceTable);
+    var badge = document.getElementById("prcBadge");
+    if (badge) badge.textContent = c.mode === "custom" ? tx("โหมด 2 · หมอกำหนดราคา", "Mode 2 · Doctor price") : tx("โหมด 1 · ราคากลาง", "Mode 1 · Fixed price");
+    host.querySelector(".prc-modes").innerHTML =
+      '<button type="button" class="prc-mode" data-prc-mode="fixed" aria-pressed="' + (c.mode === "fixed") + '"><span class="rd" aria-hidden="true"></span><span><b>' + esc(tx("โหมด 1: ราคากลางคลินิก (Fixed Central Price)", "Mode 1: Fixed Central Price")) + '</b><small>' + esc(tx("ดึงราคาคงที่จากตารางราคากลางของคลินิก หมอแก้ไขราคาในห้องตรวจไม่ได้", "Pulls fixed prices from the clinic's central price table; the doctor cannot change prices in the workspace.")) + "</small></span></button>" +
+      '<button type="button" class="prc-mode" data-prc-mode="custom" aria-pressed="' + (c.mode === "custom") + '"><span class="rd" aria-hidden="true"></span><span><b>' + esc(tx("โหมด 2: หมอกำหนดราคาเองรายเคส (Doctor Custom Price)", "Mode 2: Doctor Custom Price")) + '</b><small>' + esc(tx("ใส่ราคากลางไว้เป็นแนวทาง และหมอแก้ไขราคาหัตถการแต่ละรายการได้ตามเคส", "Pre-fills the central price as a guide; the doctor can edit each procedure's price per case.")) + "</small></span></button>";
+    var tg = host.querySelector("#prcTblToggle");
+    tg.textContent = open ? tx("ซ่อนตารางราคากลาง ▲", "Hide central price table ▲") : tx("แก้ไขตารางราคากลาง ▼", "Edit central price table ▼");
+    tg.setAttribute("aria-expanded", String(open));
+    var tbl = host.querySelector("#prcTbl"); tbl.hidden = !open;
+    if (open && !tbl.contains(document.activeElement)) {
+      tbl.innerHTML = PROCS.map(function (p) {
+        return '<div class="prc-row"><span>' + esc(lang() === "en" ? p.en : p.th) + "<small>" + esc(lang() === "en" ? p.th : p.en) + '</small></span><label class="prc-in"><span>฿</span><input type="number" min="0" step="50" inputmode="numeric" data-prc-price="' + p.id + '" value="' + Number(draft[p.id]) + '" aria-label="' + esc(lang() === "en" ? p.en : p.th) + '"></label></div>';
+      }).join("") + '<button type="button" class="prc-save" id="prcSave">' + esc(tx("บันทึกตารางราคา", "Save Price Table")) + '</button><p class="prc-note">' + esc(tx("ราคานี้จะถูกใช้ในหน้าบันทึกการรักษา (Treatment Workspace) ทันที", "These prices apply immediately in the Treatment Workspace.")) + "</p>";
+    }
+  }
+  host.addEventListener("click", function (e) {
+    var m = e.target.closest("[data-prc-mode]");
+    if (m) { var c = load(); c.mode = m.getAttribute("data-prc-mode"); save(c); render(); toast(c.mode === "custom" ? tx("เปลี่ยนเป็นโหมด 2: หมอกำหนดราคาเองรายเคสแล้ว", "Switched to Mode 2: Doctor Custom Price") : tx("เปลี่ยนเป็นโหมด 1: ราคากลางคลินิกแล้ว", "Switched to Mode 1: Fixed Central Price")); return; }
+    if (e.target.closest("#prcTblToggle")) { open = !open; draft = null; render(); return; }
+    if (e.target.closest("#prcSave")) {
+      var c2 = load();
+      host.querySelectorAll("[data-prc-price]").forEach(function (i) { c2.priceTable[i.getAttribute("data-prc-price")] = Math.max(0, Number(i.value) || 0); });
+      save(c2); draft = null; render();
+      toast(tx("บันทึกตารางราคากลางแล้ว", "Central price table saved"));
+    }
+  });
+  host.addEventListener("input", function (e) { var i = e.target.closest("[data-prc-price]"); if (i && draft) draft[i.getAttribute("data-prc-price")] = i.value; });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { draft = null; render(); }, 0); }); });
+  window.addEventListener("storage", function (e) { if (e.key === KEY) { draft = null; render(); } });
+  render();
+})();
+</script>
+
 </body>
 </html>

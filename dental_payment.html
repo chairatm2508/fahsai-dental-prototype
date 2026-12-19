@@ -523,6 +523,16 @@
   .fs-back-btn svg { stroke-width: 2.4; }
   .hero-top .fs-back-btn { background: rgba(255,255,255,.88); border-color: #0b7f7e; color: #0b5f5e; }
   .pv-head .fs-back-btn { margin-right: 2px; }
+
+  /* ---------- [Pricing & Billing] doctor-sent bills on patient payment ---------- */
+  li.invoice.pb-counter { border-left: 3px solid var(--teal); }
+  .pb-cb-detail { grid-column: 1 / -1; margin-top: 6px; background: var(--bg); border-radius: 11px; padding: 7px 10px; }
+  .pb-cb-detail ul { list-style: none; margin: 0; padding: 0; }
+  .pb-cb-detail ul li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 0; }
+  .pb-cb-line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 5px; margin-top: 3px; border-top: 1px dashed var(--line); }
+  .pb-cb-nhso { font-weight: 600; color: #1d4ed8; background: #dbeafe; border-radius: 999px; padding: 2px 8px; font-size: 11px; }
+  .pb-cb-pay { width: 100%; margin-top: 7px; border: 0; border-radius: 10px; padding: 8px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .pb-cb-paid { margin-top: 5px; font-size: 12px; font-weight: 600; color: #15803d; }
 </style>
 </head>
 <body>
@@ -4449,6 +4459,118 @@ var qrcode = function() {
   } catch (e) {}
 })();
 </script>
+
+<script>
+/* [Pricing & Billing] Patient bill: show bills sent by the doctor (smilewell-counter-queue), synced both ways with smilewell-payment */
+(function () {
+  "use strict";
+  var QKEY = "smilewell-counter-queue", PAYKEY = "smilewell-payment";
+  var list = document.getElementById("invoiceList"); if (!list) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function baht(n) { return "฿" + Math.round(Number(n) || 0).toLocaleString("en-US"); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var MON = { th: ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."], en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] };
+  function fmtD(iso) { var d = new Date(iso), l = lang(); return d.getDate() + " " + MON[l][d.getMonth()] + " " + (l === "th" ? d.getFullYear() + 543 : d.getFullYear()); }
+  var tt = null;
+  function toast(m) { var el = document.getElementById("toast"); if (!el) return; el.textContent = m; el.classList.remove("error"); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2800); }
+  var SCH = { ucs: { th: "บัตรทอง", en: "UCS" }, sss: { th: "ประกันสังคม", en: "Social Security" }, csmbs: { th: "ข้าราชการ", en: "CSMBS" }, self: { th: "ชำระเอง", en: "Self-pay" } };
+  var ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
+  function bills() {
+    var q = get(QKEY, null); if (!q || !Array.isArray(q.bills)) return [];
+    var pay = get(PAYKEY, null) || {};
+    return q.bills.filter(function (b) { return b.hn === "HN-2569-0001"; }).map(function (b) {
+      var paid = b.status === "paid" || !!(pay.invoices && pay.invoices[b.id]) || !!(pay.counterBills && pay.counterBills[b.id] && pay.counterBills[b.id].status === "paid");
+      return { b: b, paid: paid };
+    }).sort(function (x, y) { return new Date(y.b.at) - new Date(x.b.at); });
+  }
+  function basePending() {
+    var sum = 0, n = 0;
+    list.querySelectorAll("li.invoice:not(.pb-counter) .badge").forEach(function (b) {
+      if (!b.classList.contains("pending")) return;
+      var li = b.closest("li.invoice"), a = li.querySelector(".inv-amount");
+      sum += Number(String(a ? a.textContent : "0").replace(/[^\d.]/g, "")) || 0; n++;
+    });
+    return { sum: sum, n: n };
+  }
+  var busy = false, lastWant = null;
+  function render() {
+    if (busy) return; busy = true;
+    try {
+      var bs = bills();
+      var want = bs.map(function (x) {
+        var b = x.b, st = x.paid ? "paid" : "pending";
+        var names = b.items.map(function (i) { return i.name; });
+        return '<li class="invoice ' + st + ' pb-counter" data-cbill="' + esc(b.id) + '">' +
+          '<span class="inv-icon">' + ICON + "</span>" +
+          '<span class="inv-ref">' + esc(b.id) + "</span>" +
+          '<span class="inv-amount">' + baht(b.netTotal) + "</span>" +
+          '<span class="inv-proc">' + esc(tx("บิลจากห้องตรวจ · ", "Bill from treatment room · ") + b.items.length + tx(" รายการ", " items")) + " <small>· " + esc(tx("ส่งโดย", "sent by") + " " + (lang() === "en" ? (b.dentistEn || b.dentist) : b.dentist)) + "</small></span>" +
+          '<span class="badge ' + st + '" data-ref="' + esc(b.id) + '">' + esc(x.paid ? tx("ชำระแล้ว", "Paid") : tx("รอชำระ", "Pending")) + "</span>" +
+          '<span class="inv-date">' + esc(fmtD(b.at)) + "</span>" +
+          '<div class="pb-cb-detail"><ul>' + b.items.map(function (i) { return "<li><span>" + esc(i.name) + "</span><b>" + baht(i.price) + "</b></li>"; }).join("") + "</ul>" +
+          (b.nhsoDeduction > 0 ? '<div class="pb-cb-line"><span class="pb-cb-nhso">' + esc(tx("หักสิทธิ์ ", "Benefit ") + (SCH[b.nhsoScheme] ? (lang() === "en" ? SCH[b.nhsoScheme].en : SCH[b.nhsoScheme].th) : "สปสช.") + " −" + baht(b.nhsoDeduction) + (b.authen ? " · " + b.authen : "")) + "</span></div>" : "") +
+          '<div class="pb-cb-line"><span>' + esc(tx("ยอดรวม ", "Subtotal ") + baht(b.subtotal)) + "</span><b>" + esc(tx("สุทธิ ", "Net ") + baht(b.netTotal)) + "</b></div>" +
+          (!x.paid ? '<button type="button" class="pb-cb-pay" data-cb-pay="' + esc(b.id) + '">' + esc(tx("ชำระบิลนี้", "Pay this bill") + " · " + baht(b.netTotal)) + "</button>" : '<div class="pb-cb-paid">✓ ' + esc(tx(b.paidVia === "counter" ? "ชำระที่เคาน์เตอร์แล้ว" : "ชำระแล้ว", b.paidVia === "counter" ? "Paid at counter" : "Paid")) + "</div>") +
+          "</div></li>";
+      }).join("");
+      var existing = list.querySelectorAll("li.pb-counter");
+      if (lastWant !== want) { lastWant = want;
+        Array.prototype.forEach.call(existing, function (e) { e.remove(); });
+        if (want) list.insertAdjacentHTML("afterbegin", want);
+      }
+      // totals
+      var bp = basePending(), extra = 0, en = 0;
+      bs.forEach(function (x) { if (!x.paid) { extra += Number(x.b.netTotal) || 0; en++; } });
+      var total = bp.sum + extra, cnt = bp.n + en;
+      var bal = document.getElementById("balanceAmount");
+      if (bal && bal.textContent !== baht(total)) bal.textContent = baht(total);
+      var pc = document.getElementById("pendingCount");
+      var pct = cnt === 1 ? tx("1 ใบแจ้งหนี้ที่รอชำระ", "1 pending invoice") : tx(cnt + " ใบแจ้งหนี้ที่รอชำระ", cnt + " pending invoices");
+      if (pc && pc.textContent !== pct) pc.textContent = pct;
+      var pt = document.getElementById("payBtnText");
+      if (pt && cnt > 0) { var ptt = tx("ชำระเงินตอนนี้", "Pay Now") + " · " + baht(total); if (pt.textContent !== ptt) pt.textContent = ptt; }
+      var btn = document.getElementById("payBtn"); if (btn && cnt > 0) btn.disabled = false;
+      var ic = document.getElementById("invCount");
+      if (ic) { var base = list.querySelectorAll("li.invoice:not(.pb-counter)").length; var ict = tx((base + bs.length) + " รายการ", (base + bs.length) + " invoices"); if (ic.textContent !== ict) ic.textContent = ict; }
+    } finally { busy = false; }
+  }
+  function markPaid(ids, via) {
+    var q = get(QKEY, null); if (!q) return;
+    var pay = get(PAYKEY, null) || {}; pay.invoices = pay.invoices || {}; pay.counterBills = pay.counterBills || {};
+    var now = new Date().toISOString();
+    q.bills.forEach(function (b) {
+      if (ids.indexOf(b.id) < 0 || b.status === "paid") return;
+      b.status = "paid"; b.paidAt = now; b.paidVia = via;
+      pay.invoices[b.id] = { method: "qr", at: now, amount: b.netTotal, refs: [b.id], labelTh: "พร้อมเพย์ QR", labelEn: "PromptPay QR" };
+      pay.counterBills[b.id] = { status: "paid", amount: b.netTotal, at: now };
+    });
+    set(QKEY, q); set(PAYKEY, pay);
+  }
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cb-pay]"); if (!b) return;
+    e.stopPropagation();
+    var id = b.getAttribute("data-cb-pay");
+    markPaid([id], "patient"); render();
+    toast(tx("ชำระบิล " + id + " สำเร็จ ✓", "Bill " + id + " paid ✓"));
+  }, true);
+  // "Pay now" also settles doctor-sent bills
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#payBtn")) return;
+    var ids = bills().filter(function (x) { return !x.paid; }).map(function (x) { return x.b.id; });
+    if (ids.length) { markPaid(ids, "patient"); setTimeout(render, 0); }
+  }, true);
+  new MutationObserver(function () { render(); }).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(render, 30); }); });
+  window.addEventListener("storage", function () { render(); });
+  window.addEventListener("pageshow", render);
+  setTimeout(render, 0);
+})();
+</script>
+
 </body>
 </html>
 

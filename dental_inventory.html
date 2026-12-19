@@ -1511,7 +1511,7 @@
       var sign = m.type === "out" ? "−" : "+";
       var typeLbl = { out: tx("เบิกใช้", "Dispense"), in: tx("รับเข้า", "Stock In"), po: tx("รับเข้าตาม PO", "PO restock"), add: tx("เพิ่มรายการ", "Added item") }[m.type] || m.type;
       var st = STAFF[m.staff || 0];
-      return '<li class="mv"><span class="mv-q ' + m.type + '">' + sign + num(m.qty) + '</span><div class="mv-body"><b>' + esc(it ? name(it) : m.id) + '</b><small>' + esc(typeLbl + " · " + reasonLabel(m.reason) + " · " + st[lang()]) + '</small><small>' + esc(fmtDT(m.at)) + (it ? " · " + esc(tx("คงเหลือ ", "balance ") + num(m.balance != null ? m.balance : it.qty) + " " + unit(it.unit)) : "") + "</small></div></li>";
+      return '<li class="mv"><span class="mv-q ' + m.type + '">' + sign + num(m.qty) + '</span><div class="mv-body"><b>' + esc(it ? name(it) : m.id) + '</b><small>' + esc(typeLbl + " · " + (lang() === "en" ? (m.noteEn || reasonLabel(m.reason)) : (m.noteTh || reasonLabel(m.reason))) + " · " + st[lang()]) + '</small><small>' + esc(fmtDT(m.at)) + (it ? " · " + esc(tx("คงเหลือ ", "balance ") + num(m.balance != null ? m.balance : it.qty) + " " + unit(it.unit)) : "") + "</small></div></li>";
     }).join("");
   }
   function renderTabs() {
