@@ -502,6 +502,24 @@
   .prc-in input { width: 72px; border: 0; outline: none; font: inherit; text-align: right; color: var(--text); background: transparent; }
   .prc-save { width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; cursor: pointer; }
   .prc-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
+
+  /* ---------- [LINE OA] admin settings ---------- */
+  .lna-status { display: inline-flex; align-items: center; gap: 5px; }
+  .lna-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+  .lna-fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+  .lna-fld label { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--font-head); }
+  .lna-fld input { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; background: #fff; color: var(--text); }
+  .lna-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-family: var(--font-head); font-weight: 600; font-size: 13.5px; }
+  .lna-sw { position: relative; width: 46px; height: 27px; border-radius: 999px; border: 0; background: #cbd5e1; cursor: pointer; flex: 0 0 auto; }
+  .lna-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .18s; }
+  .lna-sw[aria-checked="true"] { background: #06c755; } .lna-sw[aria-checked="true"]::after { transform: translateX(19px); }
+  .lna-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 8px; }
+  .lna-stats div { background: var(--bg); border-radius: 12px; padding: 8px; text-align: center; }
+  .lna-stats b { display: block; font-family: var(--font-head); font-size: 17px; color: var(--teal-dark); }
+  .lna-stats small { font-size: 11px; color: var(--muted); }
+  .lna-save { width: 100%; margin-top: 8px; border: 0; border-radius: 12px; padding: 11px; background: linear-gradient(120deg, var(--teal), var(--blue)); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .lna-note { font-size: 11px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
+  .lna-open { display: block; text-align: center; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--teal-dark); }
 </style>
 <body>
 <div class="stage">
@@ -703,6 +721,16 @@
             <div class="prc-tbl" id="prcTbl" hidden></div>
           </div>
         </section>
+
+        <!-- [LINE OA] LINE Official Account connection settings -->
+        <section class="block" aria-labelledby="lnaTitle" id="lnaSection">
+          <div class="section-head">
+            <h2 id="lnaTitle" data-th="เชื่อมต่อ LINE Official Account" data-en="LINE Official Account Connection">เชื่อมต่อ LINE Official Account</h2>
+            <span class="count invx-badge ok lna-status" id="lnaStatus">เชื่อมต่อแล้ว (เดโม)</span>
+          </div>
+          <div class="invx-admin" id="lnaBody"></div>
+        </section>
+
 
 
         <!-- Low stock -->
@@ -2314,6 +2342,83 @@
   host.addEventListener("input", function (e) { var i = e.target.closest("[data-prc-price]"); if (i && draft) draft[i.getAttribute("data-prc-price")] = i.value; });
   document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { draft = null; render(); }, 0); }); });
   window.addEventListener("storage", function (e) { if (e.key === KEY) { draft = null; render(); } });
+  render();
+})();
+</script>
+
+
+<script>
+/* [LINE OA] "เปิดใน LINE / Opened in LINE" indicator on patient pages opened from the LINE Rich Menu (LIFF simulation) */
+(function () {
+  "use strict";
+  var fromLine = /[?&]from=line(&|$)/.test(location.search);
+  try { if (fromLine) sessionStorage.setItem("smilewell-line-ctx", "1"); if (!fromLine && sessionStorage.getItem("smilewell-line-ctx") !== "1") return; } catch (e) { if (!fromLine) return; }
+  var content = document.getElementById("content"); if (!content || document.getElementById("lnLiffBar")) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  if (!document.getElementById("lnLiffCss")) {
+    var st = document.createElement("style"); st.id = "lnLiffCss";
+    st.textContent = ".ln-liff{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border-radius:12px;background:#e6f9ee;border:1.5px solid #86e0ac;font-size:12px;color:#065f46}.ln-liff .tag{font-family:var(--font-head);font-weight:700;background:#06c755;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;white-space:nowrap}.ln-liff .tx{flex:1 1 auto;min-width:0}.ln-liff a{font-family:var(--font-head);font-weight:700;color:#065f46;text-decoration:none;white-space:nowrap;border:1.5px solid #06c755;border-radius:999px;padding:3px 9px;background:#fff}";
+    document.head.appendChild(st);
+  }
+  var bar = document.createElement("div"); bar.className = "ln-liff"; bar.id = "lnLiffBar";
+  content.insertBefore(bar, content.firstChild);
+  function upd() {
+    var en = lang() === "en";
+    bar.innerHTML = '<span class="tag">' + (en ? "Opened in LINE" : "เปิดใน LINE") + '</span><span class="tx">' + (en ? "Fahsai Dental Clinic · LIFF page (demo)" : "คลินิกทันตกรรมฟ้าใส · หน้า LIFF (เดโม)") + '</span><a href="dental_line_oa.html" id="lnBackToChat">‹ ' + (en ? "LINE chat" : "แชท LINE") + "</a>";
+  }
+  upd();
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(upd, 0); }); });
+})();
+</script>
+
+
+<script>
+/* [LINE OA] Admin: LINE Official Account settings (smilewell-line.settings) */
+(function () {
+  "use strict";
+  var KEY = "smilewell-line";
+  var body = document.getElementById("lnaBody"); if (!body) return;
+  var DEF = { accountName: "คลินิกทันตกรรมฟ้าใส", handle: "@smilewell", connected: true, notif: { reminder: true, recall: true, payment: true, booking: true } };
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} s = s || {}; s.settings = Object.assign({}, DEF, s.settings || {}); s.settings.notif = Object.assign({}, DEF.notif, s.settings.notif || {}); if (typeof s.linkedBase !== "number") s.linkedBase = 128; return s; }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  var tt = null;
+  function toast(m) { var el = document.getElementById("toast"); if (!el) return; el.textContent = m; el.classList.remove("error"); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2600); }
+  var draft = null;
+  var TOGGLES = [["reminder", "แจ้งเตือนนัดหมายล่วงหน้า 1 วัน", "Appointment reminder (1 day before)"], ["recall", "แจ้งเตือนตรวจซ้ำ 6 เดือน", "6-month recall reminder"], ["payment", "แจ้งบิล / ยอดชำระ", "Bill / payment notice"], ["booking", "ยืนยันการจองคิว", "Booking confirmation"]];
+  function render(keepInputs) {
+    var s = load(); if (!draft || !keepInputs) draft = JSON.parse(JSON.stringify(s.settings));
+    var st = document.getElementById("lnaStatus");
+    st.textContent = s.settings.connected ? tx("เชื่อมต่อแล้ว (เดโม)", "Connected (demo)") : tx("ยังไม่เชื่อมต่อ", "Not connected");
+    var count = s.linkedBase + (s.linked ? 1 : 0);
+    var inAdmin = /\/admin\//.test(location.pathname);
+    body.innerHTML = '<div class="lna-stats"><div><b id="lnaLinkedCount">' + count + '</b><small>' + esc(tx("คนไข้ที่เชื่อมบัญชี LINE", "Patients linked to LINE")) + '</small></div><div><b>' + ((s.messages || []).filter(function (m) { return m.fromStaff; }).length) + '</b><small>' + esc(tx("ส่งแจ้งเตือนผ่าน LINE (เจ้าหน้าที่)", "Reminders sent via LINE (staff)")) + "</small></div></div>" +
+      '<div class="lna-fld"><label for="lnaName">' + esc(tx("ชื่อบัญชี", "Account name")) + '</label><input id="lnaName" value="' + esc(draft.accountName) + '"></div>' +
+      '<div class="lna-fld"><label for="lnaHandle">' + esc(tx("LINE ID (placeholder)", "LINE ID (placeholder)")) + '</label><input id="lnaHandle" value="' + esc(draft.handle) + '"></div>' +
+      '<div class="lna-row"><span>' + esc(tx("สถานะการเชื่อมต่อ (เดโม)", "Connection status (demo)")) + '</span><button type="button" class="lna-sw" role="switch" data-lna="connected" aria-checked="' + !!draft.connected + '" aria-label="connected"></button></div>' +
+      TOGGLES.map(function (t) { return '<div class="lna-row"><span>' + esc(tx(t[1], t[2])) + '</span><button type="button" class="lna-sw" role="switch" data-lna-notif="' + t[0] + '" aria-checked="' + !!draft.notif[t[0]] + '" aria-label="' + t[0] + '"></button></div>'; }).join("") +
+      '<button type="button" class="lna-save" id="lnaSave">' + esc(tx("บันทึกการตั้งค่า LINE", "Save LINE settings")) + "</button>" +
+      (inAdmin || /\/clinic\//.test(location.pathname) ? "" : '<a class="lna-open" id="lnaPreview" href="../patient/dental_line_oa.html" data-root-href="dental_line_oa.html">' + esc(tx("ดูตัวอย่างหน้าจอคนไข้ใน LINE →", "Preview patient LINE screen →")) + "</a>") +
+      '<p class="lna-note">' + esc(tx("ต้นแบบนี้จำลองการเชื่อมต่อ LINE OA เท่านั้น ยังไม่ได้เชื่อมต่อ LINE Messaging API / LIFF จริง ระบบจริงจะใช้ Channel Access Token และ LIFF ID จาก LINE Developers", "This prototype only simulates the LINE OA connection. It is not connected to the real LINE Messaging API / LIFF. Production would use a Channel Access Token and LIFF ID from LINE Developers.")) + "</p>";
+    var pv = document.getElementById("lnaPreview");
+    if (pv && !/\/clinic\//.test(location.pathname)) pv.setAttribute("href", "dental_line_oa.html");
+  }
+  body.addEventListener("input", function (e) { if (e.target.id === "lnaName") draft.accountName = e.target.value; if (e.target.id === "lnaHandle") draft.handle = e.target.value; });
+  body.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-lna")) { draft.connected = !draft.connected; b.setAttribute("aria-checked", String(draft.connected)); return; }
+    if (b.hasAttribute("data-lna-notif")) { var k = b.getAttribute("data-lna-notif"); draft.notif[k] = !draft.notif[k]; b.setAttribute("aria-checked", String(draft.notif[k])); return; }
+    if (b.id === "lnaSave") {
+      var s = load(); draft.accountName = (document.getElementById("lnaName").value || "").trim() || DEF.accountName; draft.handle = (document.getElementById("lnaHandle").value || "").trim() || DEF.handle;
+      if (draft.handle.charAt(0) !== "@") draft.handle = "@" + draft.handle;
+      s.settings = JSON.parse(JSON.stringify(draft)); save(s); render();
+      toast(tx("บันทึกการตั้งค่า LINE OA แล้ว", "LINE OA settings saved"));
+    }
+  });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { render(); }, 0); }); });
+  window.addEventListener("storage", function (e) { if (e.key === KEY) render(); });
   render();
 })();
 </script>

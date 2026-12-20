@@ -518,6 +518,8 @@
   .cq-methods button { border: 1.5px solid var(--line); background: #fff; border-radius: 13px; padding: 11px 8px; font-family: var(--font-head); font-weight: 600; font-size: 13px; cursor: pointer; color: var(--text); }
   .cq-methods button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-dark); }
   .cq-mlabel { font-size: 12px; font-weight: 600; color: var(--muted); font-family: var(--font-head); margin: 12px 0 0; }
+  /* [LINE OA] keep clear of floating button */
+  #lnStaffBox { margin-bottom: 64px !important; padding-right: 112px; }
 </style>
 </head>
 <body>
@@ -2165,6 +2167,50 @@
   document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(function () { render(); if (!ov.hidden) renderSheet(); }, 0); }); });
   window.addEventListener("storage", function (e) { if (!e.key || [QKEY, PAYKEY, CKEY, "smilewell-lang"].indexOf(e.key) >= 0) { render(); } });
   window.addEventListener("pageshow", render);
+  render();
+})();
+</script>
+
+
+<script>
+/* [LINE OA] Staff: send appointment / recall reminder to the patient via LINE OA (smilewell-line.messages) */
+(function () {
+  "use strict";
+  var KEY = "smilewell-line";
+  var anchor = document.getElementById("staffPushBtn"); if (!anchor) return;
+  var wrap = anchor.closest("div") || anchor.parentNode;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function tx(a, b) { return lang() === "en" ? b : a; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  var tt = null;
+  function toast(m, err) { var el = document.getElementById("toast"); if (!el) return; el.textContent = m; el.classList.toggle("error", !!err); el.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("show"); }, 2800); }
+  var box = document.createElement("div"); box.id = "lnStaffBox";
+  box.style.cssText = "margin:-4px 0 12px";
+  box.innerHTML = '<button type="button" class="ln-entry" id="lnStaffSend" style="margin:0"><span class="lg">LINE</span><span id="lnStaffSendTxt"></span></button><div id="lnStaffStatus" style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:5px"></div>';
+  wrap.parentNode.insertBefore(box, wrap.nextSibling);
+  function render() {
+    var s = load();
+    document.getElementById("lnStaffSendTxt").textContent = tx("ส่งแจ้งเตือนนัด / ตรวจซ้ำ ผ่าน LINE OA", "Send appointment / recall reminder via LINE OA");
+    var sent = (s.messages || []).filter(function (m) { return m.fromStaff; });
+    var st = document.getElementById("lnStaffStatus");
+    var linked = s.linked ? tx("คนไข้เชื่อม LINE แล้ว (HN-2569-0001)", "Patient linked LINE (HN-2569-0001)") : tx("คนไข้ยังไม่เชื่อม LINE · ข้อความจะแสดงเมื่อเปิดแชท LINE (เดโม)", "Patient not linked yet · message appears when the LINE chat opens (demo)");
+    st.textContent = sent.length ? tx("ส่งผ่าน LINE แล้ว " + sent.length + " ข้อความ · สถานะ: " + (sent[sent.length - 1].status === "delivered" ? "ส่งแล้ว" : "อ่านแล้ว"), "Sent via LINE: " + sent.length + " · Status: " + (sent[sent.length - 1].status === "delivered" ? "Delivered" : "Read")) + " · " + linked : linked;
+  }
+  document.getElementById("lnStaffSend").addEventListener("click", function () {
+    var s = load(); s.messages = Array.isArray(s.messages) ? s.messages : [];
+    var n = s.settings && s.settings.notif ? s.settings.notif : {};
+    var type = n.reminder === false && n.recall !== false ? "recall" : "reminder";
+    if (n.reminder === false && n.recall === false) { toast(tx("ปิดการแจ้งเตือนผ่าน LINE ในการตั้งค่าหลังบ้าน", "LINE reminders are disabled in admin settings"), true); return; }
+    var id = "st" + Date.now();
+    s.messages.push({ id: id, type: type, at: new Date().toISOString(), fromStaff: true, status: "delivered" });
+    save(s); render();
+    toast(tx("ส่ง" + (type === "recall" ? "แจ้งเตือนตรวจซ้ำ" : "แจ้งเตือนนัดหมาย") + "ผ่าน LINE OA แล้ว · ส่งแล้ว ✓", (type === "recall" ? "Recall" : "Appointment") + " reminder sent via LINE OA · Delivered ✓"));
+    setTimeout(function () { var s2 = load(); (s2.messages || []).forEach(function (m) { if (m.id === id) m.status = "read"; }); save(s2); render(); }, 2500);
+  });
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(render, 0); }); });
+  window.addEventListener("storage", render);
   render();
 })();
 </script>

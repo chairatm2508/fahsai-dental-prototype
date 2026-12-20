@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0ea5a4">
+<title>ฟ้าใส / Fahsai — Demo วันจันทร์ · Monday Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --teal:#0ea5a4; --teal-dark:#0b7f7e; --blue:#2563eb; --bg:#eef6f7; --card:#fff; --text:#12303a; --muted:#5b7480; --line:#d9e6ea; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: Sarabun, system-ui, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 18px 16px 40px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, var(--teal), var(--blue)); color: #fff; display: grid; place-items: center; font-size: 24px; }
+  h1 { font-family: Prompt, sans-serif; font-size: 22px; margin: 0; }
+  h1 span { color: var(--teal); }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .lang { margin-left: auto; display: flex; border: 1.5px solid var(--teal); border-radius: 999px; overflow: hidden; }
+  .lang button { border: 0; background: #fff; color: var(--teal-dark); font-family: Prompt, sans-serif; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+  h2 { font-family: Prompt, sans-serif; font-size: 19px; margin: 18px 0 4px; }
+  .lead { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .grid { display: grid; gap: 12px; }
+  a.card { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; background: var(--card); border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(15,60,70,.08); border: 1.5px solid transparent; }
+  a.card:active, a.card:hover { border-color: var(--teal); }
+  .ic { flex: 0 0 54px; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; color: #fff; }
+  .card b { display: block; font-family: Prompt, sans-serif; font-size: 18px; }
+  .card small { color: var(--muted); font-size: 13px; }
+  .card .go { margin-left: auto; font-size: 24px; color: var(--teal-dark); }
+  .pt .ic { background: linear-gradient(135deg, #0ea5a4, #14b8a6); }
+  .cl .ic { background: linear-gradient(135deg, #0b7f7e, #2563eb); }
+  .ad .ic { background: linear-gradient(135deg, #4f46e5, #2563eb); }
+  .ln .ic { background: #06c755; }
+  .sim .ic { background: linear-gradient(135deg, #f59e0b, #0ea5a4); }
+  .ln, .sim { border-color: #b9e6e5 !important; }
+  h3 { font-family: Prompt, sans-serif; font-size: 15px; margin: 22px 0 8px; }
+  video { width: 100%; border-radius: 16px; background: #000; box-shadow: 0 4px 14px rgba(15,60,70,.12); }
+  .note { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+  @media (min-width: 640px) { .grid.three { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">🦷</div>
+    <div><h1 data-th="ฟ้า<span>ใส</span>" data-en="Fah<span>sai</span>">ฟ้า<span>ใส</span></h1><p class="sub" data-th="คลินิกทันตกรรม · Prototype" data-en="Dental Clinic · Prototype">คลินิกทันตกรรม · Prototype</p></div>
+    <div class="lang" role="group" aria-label="ภาษา / Language"><button type="button" data-lang="th" aria-pressed="true">TH</button><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+  </header>
+  <h2 data-th="เดโมวันจันทร์ที่ 21 ธ.ค. 2569" data-en="Monday Demo · 21 Dec 2026">เดโมวันจันทร์ที่ 21 ธ.ค. 2569</h2>
+  <p class="lead" data-th="เลือกหน้าที่ต้องการสาธิต" data-en="Choose a section to present">เลือกหน้าที่ต้องการสาธิต</p>
+  <div class="grid three">
+    <a class="card pt" href="patient/index.html"><span class="ic">🧑</span><span><b data-th="ฝั่งคนไข้" data-en="Patient">ฝั่งคนไข้</b><small data-th="หน้าหลัก จองคิว ชำระเงิน สปสช. ประวัติการรักษา" data-en="Home, booking, payment, NHSO, history">หน้าหลัก จองคิว ชำระเงิน สปสช. ประวัติการรักษา</small></span><span class="go">›</span></a>
+    <a class="card cl" href="clinic/index.html"><span class="ic">🏥</span><span><b data-th="ฝั่งคลินิก" data-en="Clinic">ฝั่งคลินิก</b><small data-th="Staff Dashboard ห้องรักษา คลังยาและวัสดุ" data-en="Staff dashboard, treatment room, stock">Staff Dashboard ห้องรักษา คลังยาและวัสดุ</small></span><span class="go">›</span></a>
+    <a class="card ad" href="admin/index.html"><span class="ic">📊</span><span><b data-th="Dashboard หลังบ้าน (Admin)" data-en="Admin Dashboard">Dashboard หลังบ้าน (Admin)</b><small data-th="ตั้งค่าราคา การชำระเงิน LINE OA และสต็อก" data-en="Pricing, payments, LINE OA and stock settings">ตั้งค่าราคา การชำระเงิน LINE OA และสต็อก</small></span><span class="go">›</span></a>
+  </div>
+  <h3 data-th="ไฮไลต์สำหรับเดโม" data-en="Demo highlights">ไฮไลต์สำหรับเดโม</h3>
+  <div class="grid">
+    <a class="card ln" id="demoLine" href="patient/dental_line_oa.html"><span class="ic">💬</span><span><b data-th="ใช้งานผ่าน LINE OA (คนไข้)" data-en="Use via LINE OA (Patient)">ใช้งานผ่าน LINE OA (คนไข้)</b><small data-th="แชท LINE จำลอง + Rich Menu เปิดหน้าคนไข้แบบ LIFF" data-en="Simulated LINE chat + Rich Menu opening patient pages as LIFF">แชท LINE จำลอง + Rich Menu เปิดหน้าคนไข้แบบ LIFF</small></span><span class="go">›</span></a>
+    <a class="card sim" id="demoSim" href="dental_appointment_simulation.html"><span class="ic">🗓️</span><span><b data-th="จำลองการนัดหมาย (Simulation)" data-en="Appointment Simulation">จำลองการนัดหมาย (Simulation)</b><small data-th="ทีละขั้นตอน: จองผ่าน LINE → คลินิกยืนยัน → แจ้งเตือน → เลื่อน/ยกเลิก → ตรวจซ้ำ" data-en="Step by step: book via LINE → clinic confirms → reminder → reschedule/cancel → recall">ทีละขั้นตอน: จองผ่าน LINE → คลินิกยืนยัน → แจ้งเตือน → เลื่อน/ยกเลิก → ตรวจซ้ำ</small></span><span class="go">›</span></a>
+  </div>
+  <div id="demoVideoWrap">
+    <h3 data-th="คลิปสาธิต Flow การนัดหมาย" data-en="Appointment flow demo clip">คลิปสาธิต Flow การนัดหมาย</h3>
+    <video id="demoVideo" controls playsinline preload="metadata" src="fahsai_appointment_flow_demo.mp4"></video>
+    <p class="lead" style="margin-top:6px"><a href="fahsai_appointment_flow_demo.mp4" data-th="เปิดคลิปแบบเต็มจอ / ดาวน์โหลด" data-en="Open clip full screen / download">เปิดคลิปแบบเต็มจอ / ดาวน์โหลด</a></p>
+  </div>
+  <p class="note" data-th="ข้อมูลทั้งหมดเป็นข้อมูลตัวอย่างสำหรับการสาธิต · ยังไม่ได้เชื่อมต่อ LINE จริง" data-en="All data is sample data for demonstration · not connected to real LINE">ข้อมูลทั้งหมดเป็นข้อมูลตัวอย่างสำหรับการสาธิต · ยังไม่ได้เชื่อมต่อ LINE จริง</p>
+</div>
+<script>
+(function () {
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  function apply() {
+    var l = lang(); document.documentElement.lang = l;
+    document.querySelectorAll("[data-th][data-en]").forEach(function (el) { el.innerHTML = el.getAttribute("data-" + l); });
+    document.querySelectorAll(".lang button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === l)); });
+  }
+  document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { try { localStorage.setItem("smilewell-lang", b.getAttribute("data-lang")); } catch (e) {} apply(); }); });
+  apply();
+})();
+</script>
+</body>
+</html>

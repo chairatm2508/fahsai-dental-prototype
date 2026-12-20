@@ -1920,6 +1920,31 @@
   renderProfileAllergies();
 })();
 </script>
+
+<script>
+/* [LINE OA] "เปิดใน LINE / Opened in LINE" indicator on patient pages opened from the LINE Rich Menu (LIFF simulation) */
+(function () {
+  "use strict";
+  var fromLine = /[?&]from=line(&|$)/.test(location.search);
+  try { if (fromLine) sessionStorage.setItem("smilewell-line-ctx", "1"); if (!fromLine && sessionStorage.getItem("smilewell-line-ctx") !== "1") return; } catch (e) { if (!fromLine) return; }
+  var content = document.getElementById("content"); if (!content || document.getElementById("lnLiffBar")) return;
+  function lang() { try { return localStorage.getItem("smilewell-lang") === "en" ? "en" : "th"; } catch (e) { return "th"; } }
+  if (!document.getElementById("lnLiffCss")) {
+    var st = document.createElement("style"); st.id = "lnLiffCss";
+    st.textContent = ".ln-liff{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border-radius:12px;background:#e6f9ee;border:1.5px solid #86e0ac;font-size:12px;color:#065f46}.ln-liff .tag{font-family:var(--font-head);font-weight:700;background:#06c755;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;white-space:nowrap}.ln-liff .tx{flex:1 1 auto;min-width:0}.ln-liff a{font-family:var(--font-head);font-weight:700;color:#065f46;text-decoration:none;white-space:nowrap;border:1.5px solid #06c755;border-radius:999px;padding:3px 9px;background:#fff}";
+    document.head.appendChild(st);
+  }
+  var bar = document.createElement("div"); bar.className = "ln-liff"; bar.id = "lnLiffBar";
+  content.insertBefore(bar, content.firstChild);
+  function upd() {
+    var en = lang() === "en";
+    bar.innerHTML = '<span class="tag">' + (en ? "Opened in LINE" : "เปิดใน LINE") + '</span><span class="tx">' + (en ? "Fahsai Dental Clinic · LIFF page (demo)" : "คลินิกทันตกรรมฟ้าใส · หน้า LIFF (เดโม)") + '</span><a href="dental_line_oa.html" id="lnBackToChat">‹ ' + (en ? "LINE chat" : "แชท LINE") + "</a>";
+  }
+  upd();
+  document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(upd, 0); }); });
+})();
+</script>
+
 </body>
 </html>
 
